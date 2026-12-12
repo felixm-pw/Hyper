@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="36" viewBox="0 0 900 36">
+  <!-- README section divider: a thin line fading out from a small sparkle. -->
+  <defs>
+    <linearGradient id="l" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c6cf2" stop-opacity="0"/>
+      <stop offset="1" stop-color="#7c6cf2" stop-opacity="0.8"/>
+    </linearGradient>
+    <linearGradient id="r" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c6cf2" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#7c6cf2" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="60" y="17" width="370" height="2" rx="1" fill="url(#l)"/>
+  <rect x="470" y="17" width="370" height="2" rx="1" fill="url(#r)"/>
+  <path d="M 450 6 Q 452 16 462 18 Q 452 20 450 30 Q 448 20 438 18 Q 448 16 450 6 Z" fill="#7c6cf2"/>
+</svg>

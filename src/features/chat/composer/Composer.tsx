@@ -1,0 +1,357 @@
+import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
+import type { createRoomDrafts } from "@/features/chat/composer/roomDrafts";
+import { api } from "@/platform";
+import { errorText } from "@/utils/errorText";
+import type { Emoji, Item } from "@/types";
+
+import FxTextarea, { type FxHandle } from "@/components/controls/FxTextarea";
+import Icon from "@/components/icons/Icon";
+import EmojiPicker from "@/features/emoji/EmojiPicker";
+import { createEmojiAutocomplete } from "@/features/chat/composer/EmojiAutocomplete";
+import type { ReactionChoice } from "@/features/chat/messages/reactions";
+import { onClickOutside } from "@/utils/clickOutside";
+import { createExitable, PICKER_EXIT, PICKER_EXIT_OPTS } from "@/motion";
+import VoiceBar from "@/features/calls/VoiceBar";
+import { createVoiceRecorder } from "@/features/chat/composer/voiceRecorder";
+import { attachTitle, createAttachments, DropZone, loadUploadLimit } from "@/features/chat/composer/attachments";
+
+export default function Composer(props: {
+  roomId: string;
+  drafts: ReturnType<typeof createRoomDrafts>;
+  emojis: Emoji[];
+  onError: (e: string | null) => void;
+  /** Start editing a message (it's edited in place, in its bubble). */
+  onEdit: (item: Item) => void;
+  /** Your newest message that can be edited (for the up arrow). */
+  lastEditable: () => Item | undefined;
+  /** Gets a function that puts the cursor back in the message box. */
+  focusHandle?: (focus: () => void) => void;
+  /** The message being replied to: what you send next answers it. */
+  replyTo?: Item | null;
+  /** Stop replying (the bar's ✕, Esc, or once it's sent). */
+  onCancelReply?: () => void;
+}) {
+  let draftRoom = props.roomId;
+  const [text, setShown] = createSignal("");
+  const setText = (value: string) => {
+    setShown(value);
+    props.drafts.save(draftRoom, value);
+  };
+  createEffect(on(() => props.roomId, (id) => {
+    draftRoom = id;
+    let active = true;
+    props.drafts.read(id, (value) => { if (active) setShown(value); });
+    onCleanup(() => {
+      active = false;
+      props.drafts.flush(id);
+    });
+  }));
+  /** Put text back in a chat's box after a failed send, even if you have moved on. */
+  const restore = (roomId: string, body: string) => (roomId === draftRoom ? setText(body) : props.drafts.save(roomId, body));
+  props.focusHandle?.(() => input?.focus());
+  // The picker plays a short closing animation (it stays mounted meanwhile).
+  const pickerFx = createExitable(PICKER_EXIT, PICKER_EXIT_OPTS);
+  const picker = pickerFx.open;
+  const setPicker = pickerFx.set;
+  let pickerEl: HTMLDivElement | undefined;
+  let pickerButton: HTMLButtonElement | undefined;
+  // A press anywhere else closes the emoji picker.
+  onClickOutside(() => [pickerEl, pickerButton], () => setPicker(false), ".context-menu"); // its right-click menu is part of it
+  const [uploading, setUploading] = createSignal(false);
+  let input!: HTMLTextAreaElement;
+  let fileInput!: HTMLInputElement;
+  let fx: FxHandle | undefined;
+
+  // "You are typing", as the others see it. Sent while there's text and you
+  // typed in the last few seconds; cleared on send, on emptying the box, after
+  // a pause, and when you switch chats.
+  let typingRoom: string | null = null;
+  let typingSent = 0;
+  let typingIdle: number | undefined;
+  function setTyping(on: boolean) {
+    clearTimeout(typingIdle);
+    if (on) {
+      const now = Date.now();
+      if (typingRoom !== props.roomId || now - typingSent > 3000) {
+        if (typingRoom && typingRoom !== props.roomId) api.sendTyping(typingRoom, false).catch(() => {});
+        typingRoom = props.roomId;
+        typingSent = now;
+        api.sendTyping(props.roomId, true).catch(() => {});
+      }
+      typingIdle = window.setTimeout(() => setTyping(false), 6000);
+    } else if (typingRoom) {
+      api.sendTyping(typingRoom, false).catch(() => {});
+      typingRoom = null;
+    }
+  }
+  createEffect(on(() => props.roomId, () => setTyping(false), { defer: true }));
+  onCleanup(() => setTyping(false));
+
+  // :name autocomplete, and :name: → emoji (see EmojiAutocomplete).
+  const suggest = createEmojiAutocomplete({ text, setText, input: () => input, emojis: () => props.emojis });
+  function onValue(value: string) {
+    const prev = text();
+    setText(value);
+    suggest.onTyped(prev, value);
+    setTyping(!!value.trim());
+  }
+
+  // Files picked, pasted or dragged in wait above the message box (pictures
+  // with a preview) until you press Send, then go out before the text.
+  const files = createAttachments();
+  const pending = files.pending;
+  const addPending = files.add;
+  createEffect(on(() => props.roomId, files.clear, { defer: true }));
+  loadUploadLimit();
+  let root!: HTMLDivElement;
+
+  function onPaste(e: ClipboardEvent) {
+    const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+    if (!images.length) return; // plain text pastes as usual
+    e.preventDefault();
+    // Screenshots arrive as "image.png"; give them a name worth keeping.
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
+    addPending(
+      images.map((f, i) =>
+        f.name && f.name !== "image.png"
+          ? f
+          : new File([f], `pasted-${stamp}${images.length > 1 ? `-${i + 1}` : ""}.${f.type.split("/")[1] || "png"}`, { type: f.type }),
+      ),
+    );
+  }
+
+  async function send() {
+    const body = text().trim();
+    if (!body && !pending().length) return;
+    const roomId = props.roomId;
+    const sending = files.take();
+    if (body) fx?.launch();
+    setText("");
+    setTyping(false);
+    const replyTo = props.replyTo;
+    if (replyTo) props.onCancelReply?.();
+    // Text sent with pictures is one message with them, not a second one:
+    // it goes as the last picture's caption (shown under it), and a reply
+    // rides on the first.
+    for (const [i, p] of sending.entries()) {
+      const last = i === sending.length - 1;
+      const ok = await upload(p.file, p.file.name, p.file.type || "application/octet-stream", {
+        caption: last ? body || undefined : undefined,
+        replyTo: i === 0 ? replyTo?.target ?? undefined : undefined,
+      });
+      if (ok) files.done(p);
+      else {
+        files.putBack(p); // keep it to try again
+        if (last && body) restore(roomId, body);
+      }
+    }
+    if (!body || sending.length) return;
+    try {
+      if (replyTo) await api.sendReply(roomId, replyTo.target!, body);
+      else await api.sendText(roomId, body);
+    } catch (e) {
+      props.onError(errorText(e));
+      restore(roomId, body);
+    }
+  }
+
+  // A custom emoji goes in as :shortcode: (sent as a picture), a standard one as itself.
+  function insertEmoji(e: ReactionChoice) {
+    const code = e.shortcode ? `:${e.shortcode}:` : e.key;
+    const start = input.selectionStart ?? text().length;
+    const end = input.selectionEnd ?? start;
+    setText(text().slice(0, start) + code + text().slice(end));
+    setPicker(false);
+    input.focus();
+    input.selectionStart = input.selectionEnd = start + code.length;
+  }
+
+  async function upload(
+    file: Blob,
+    name: string,
+    mime: string,
+    opts: { caption?: string; replyTo?: string } = {},
+  ): Promise<boolean> {
+    setUploading(true);
+    try {
+      const size = mime.startsWith("image/") ? await imageSize(file) : undefined;
+      await api.sendAttachment(props.roomId, file, name, mime, { ...opts, size });
+      return true;
+    } catch (e) {
+      props.onError(errorText(e));
+      return false;
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  // Voice notes. The message box slides down and the voice bar takes its
+  // place; the record button becomes stop, then discard once there's a clip
+  // to review. Send sends the clip (stopping first if still recording).
+  const voice = createVoiceRecorder((m) => props.onError(m));
+  const voiceOn = () => voice.stage() !== "idle";
+  // The bar stays up while it fades out, then goes.
+  const [voiceShown, setVoiceShown] = createSignal(false);
+  let voiceGone: number | undefined;
+  createEffect(
+    on(voiceOn, (on) => {
+      clearTimeout(voiceGone);
+      if (on) return setVoiceShown(true);
+      // Kept (and the slot clipped) until both have finished rolling.
+      voiceGone = window.setTimeout(() => setVoiceShown(false), 400);
+    }),
+  );
+  onCleanup(() => clearTimeout(voiceGone));
+  let micButton!: HTMLButtonElement;
+
+  function onVoiceButton() {
+    const s = voice.stage();
+    if (s === "idle") voice.start();
+    else if (s === "recording") voice.stop();
+    else voice.discard();
+  }
+  async function sendVoice() {
+    const c = await voice.stop();
+    if (!c) return;
+    voice.done();
+    const ok = await upload(c.blob, c.name, "audio/webm");
+    if (!ok) props.onError("The voice note didn't send.");
+  }
+
+  return (
+    <div class="composer" ref={root}>
+      <DropZone
+        anchor={() => root}
+        onFiles={(f) => {
+          addPending(f);
+          input.focus(); // type a message to go with them, Enter sends
+        }}
+      />
+      <Show when={pickerFx.shown()}>
+        <div
+          class="picker"
+          classList={{ closing: pickerFx.closing() }}
+          ref={(e) => {
+            pickerEl = e;
+            pickerFx.ref(e);
+          }}
+        >
+          <EmojiPicker emojis={props.emojis} onPick={insertEmoji} />
+        </div>
+      </Show>
+
+      {suggest.view()}
+
+      <Show when={props.replyTo}>
+        {(r) => (
+          <div class="composer-reply">
+            <Icon name="reply" />
+            <span>Replying to</span>
+            <strong>{r().own ? "yourself" : r().senderName ?? r().sender}</strong>
+            <span class="composer-reply-text">{replySnippet(r())}</span>
+            <button class="icon" title="Cancel reply (Esc)" aria-label="Cancel reply" onClick={() => props.onCancelReply?.()}>
+              <Icon name="close" />
+            </button>
+          </div>
+        )}
+      </Show>
+
+      {files.tray()}
+
+      <div class="row">
+        <div class="composer-slot" classList={{ voice: voiceShown() }}>
+        <div class="composer-text" classList={{ away: voiceOn() }} inert={voiceOn() || undefined}>
+        <button class="icon" title="Emoji" ref={pickerButton} onClick={() => setPicker(!picker())}>
+          <Icon name="emotion" />
+        </button>
+        <button class="icon" title={attachTitle()} aria-label="Attach files" onClick={() => fileInput.click()}>
+          <Icon name="attachment" />
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            addPending([...(e.currentTarget.files ?? [])]);
+            e.currentTarget.value = "";
+            input.focus();
+          }}
+        />
+        <FxTextarea
+          ref={(el) => (input = el)}
+          handle={(h) => (fx = h)}
+          placeholder="Message"
+          value={text()}
+          onValue={onValue}
+          onPaste={onPaste}
+          onKeyDown={(e) => {
+            if (suggest.onKeyDown(e)) return;
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            } else if (e.key === "Escape" && props.replyTo) {
+              e.preventDefault(); // just stop replying, don't leave the chat
+              props.onCancelReply?.();
+            } else if (e.key === "ArrowUp" && !text() && !e.shiftKey && !e.isComposing) {
+              const last = props.lastEditable();
+              if (last) {
+                e.preventDefault();
+                props.onEdit(last);
+              }
+            }
+          }}
+        />
+        </div>
+        <Show when={voiceShown()}>
+          <VoiceBar voice={voice} from={micButton} leaving={!voiceOn()} />
+        </Show>
+        </div>
+        <button
+          class="icon voice-button"
+          ref={micButton}
+          classList={{ recording: voice.stage() === "recording" }}
+          title={{ idle: "Record voice note", recording: "Stop recording", review: "Discard voice note" }[voice.stage()]}
+          onClick={onVoiceButton}
+        >
+          <Icon name={{ idle: "mic", recording: "stop", review: "trash" }[voice.stage()] as "mic"} />
+        </button>
+        <button
+          class="icon primary"
+          title={voiceOn() ? "Send voice note" : "Send"}
+          onClick={() => (voiceOn() ? sendVoice() : send())}
+          disabled={!voiceOn() && !text().trim() && !pending().length}
+        >
+          <Icon name="send" />
+        </button>
+      </div>
+      <Show when={uploading()}>
+        <p class="muted pad">Uploading…</p>
+      </Show>
+    </div>
+  );
+}
+
+/** What a message says, in a few words (for the "Replying to" bar). */
+function replySnippet(it: Item): string {
+  switch (it.kind) {
+    case "image": return "Photo";
+    case "video": return "Video";
+    case "audio": return "Voice note";
+    case "sticker": return "Sticker";
+    case "file": return it.body;
+    default: return it.body.split("\n").find((l) => l.trim() && !l.startsWith(">")) ?? "";
+  }
+}
+
+/** A picture's size in pixels (undefined if it can't be read). */
+async function imageSize(file: Blob): Promise<{ width: number; height: number } | undefined> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const size = { width: bmp.width, height: bmp.height };
+    bmp.close();
+    return size;
+  } catch {
+    return undefined;
+  }
+}

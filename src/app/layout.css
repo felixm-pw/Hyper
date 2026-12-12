@@ -1,0 +1,60 @@
+/* --------------------------------------------------------------- layout */
+
+.chat { display: grid; grid-template-columns: 72px 260px 1fr; height: 100%; }
+/* sits above the chat area so new chats emerge from underneath it */
+.sidebar {
+  position: relative; z-index: 2;
+  background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0;
+  box-shadow: 6px 0 24px rgba(0, 0, 0, 0.35);
+}
+.sidebar header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+
+/* clips the incoming chat while it's still "under" the sidebar */
+.main { position: relative; overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* each chat is an opaque card; its right-edge shadow falls on the chat it covers */
+.room-view {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; flex: 1; min-height: 0;
+  background: var(--bg);
+  box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5);
+  /* no will-change: a permanent layer keeps the slide-in's raster after it
+     ends (blurry text until something repaints); the animation promotes
+     it on its own while it runs */
+}
+/* frozen copy of the previous chat, left behind while the new one slides over */
+.room-view.pane-ghost { position: absolute; z-index: 0; pointer-events: none; box-shadow: none; }
+/* a frozen copy must not replay its CSS entrance animations */
+.pane-ghost, .pane-ghost * { animation: none !important; }
+/* chat header: the contact's avatar blurred into a glow, like their sidebar row */
+/* the chat's header and a server's (in the sidebar) line up: same height */
+:root { --head-h: 59px; }
+.room-header {
+  min-height: var(--head-h); box-sizing: border-box;
+  /* clip, not hidden: the oversized blurred picture behind mustn't make it scrollable
+     (focusing a button would scroll it sideways) */
+  position: relative; isolation: isolate; overflow: clip; flex: none;
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-weight: 600;
+}
+.room-header .room-bg img { transform: scale(1.4); filter: blur(22px) saturate(1.9) brightness(0.78); }
+.room-header .room-bg.solid { opacity: 0.7; }
+.room-header .room-bg::after { background: linear-gradient(90deg, rgba(10, 10, 16, 0.3), rgba(10, 10, 16, 0.5)); }
+.room-header .room-name { flex: 1; min-width: 0; font-size: 15px; }
+.room-actions { display: flex; gap: 6px; }
+.icon.glass {
+  background: rgba(10, 10, 16, 0.28); border-color: rgba(255, 255, 255, 0.14); color: #fff;
+  backdrop-filter: blur(6px);
+  transition: background var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+.icon.glass:hover:not(:disabled), .icon.glass[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.4); color: #fff;
+}
+/* everything under the header; the media panel slides over it */
+.room-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.banner {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 20px;
+  background: var(--tint-panel); border-bottom: 1px solid var(--border);
+  animation: fx-rise var(--dur-slow) var(--ease-out) backwards;
+}
+.banner input { flex: 1; min-width: 200px; }

@@ -1,0 +1,97 @@
+/* Enhanced embeds: the shared card (a big rounded button) plus each
+   provider's insides. Provider classes are prefixed (gh- for GitHub). */
+
+/* ------------------------------------------------------------ shared card */
+.embed {
+  position: relative; overflow: hidden;
+  display: grid; gap: 9px; align-content: start;
+  width: 380px; max-width: 100%; min-height: 118px; margin-top: 6px;
+  padding: 14px 16px; border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text); text-align: left; font: inherit; cursor: pointer;
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  transition: box-shadow var(--dur) var(--ease-out);
+  animation: embed-in 260ms var(--ease-out) both;
+}
+.embeds { display: flex; flex-direction: column; align-items: flex-start; }
+.msg.own .embeds { align-items: flex-end; }
+/* hover: just a soft shadow behind it */
+.embed:hover:not(.loading) { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28); border-color: var(--border); }
+.embed:focus-visible { outline: 2px solid var(--embed-accent, var(--accent)); outline-offset: 2px; }
+
+/* the site's logo, faint in the corner */
+.embed-mark { position: absolute; top: 12px; right: 12px; color: var(--muted); opacity: 0.55; }
+.embed-mark .ri { width: 18px; height: 18px; }
+
+/* chips (topics): neutral; .warn for the ones that matter, like Archived */
+.embed-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.embed-tag {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07); color: var(--muted);
+}
+.embed-tag.warn { background: rgba(239, 180, 80, 0.16); color: #f0c070; }
+
+/* loading placeholder: same size as a card */
+.embed.loading { cursor: default; border-color: var(--border); background: var(--panel-2); box-shadow: none; }
+.embed-shimmer {
+  position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.05) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: embed-shimmer 1.3s linear infinite;
+}
+
+@keyframes embed-in { from { opacity: 0; } }
+@keyframes embed-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.reduce-motion .embed, .reduce-motion .embed-shimmer { animation: none; }
+.reduce-motion .embed { transition: none; }
+
+/* ------------------------------------------------------------------ GitHub */
+.gh-head { display: flex; align-items: center; gap: 12px; padding-right: 22px; min-width: 0; }
+.gh-avatar {
+  width: 44px; height: 44px; border-radius: 12px; flex: none; object-fit: cover;
+  background: var(--panel);
+}
+.gh-title { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.gh-owner { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-name {
+  font-size: 17px; font-weight: 700; letter-spacing: -0.01em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.gh-desc {
+  font-size: 13px; line-height: 1.4; color: color-mix(in srgb, var(--text) 82%, var(--muted));
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.gh-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12px; color: var(--muted); }
+.gh-stat { display: inline-flex; align-items: center; gap: 5px; }
+.gh-stat .ri { width: 14px; height: 14px; }
+.gh-lang-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
+
+/* ----------------------------------------------------------------- YouTube */
+/* thumbnail edge to edge on top, title and channel under it */
+.embed-youtube { padding: 0; gap: 0; }
+.embed-youtube.loading { min-height: 0; aspect-ratio: 380 / 284; } /* thumbnail + two lines, at any width */
+.yt-thumb {
+  position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden;
+  background: #000; border-bottom: 1px solid var(--border);
+}
+.yt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.yt-play {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  width: 52px; height: 52px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: rgba(10, 10, 14, 0.55); backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.18); color: #fff;
+  transition: background-color var(--dur) var(--ease-out);
+}
+.yt-play .ri { width: 26px; height: 26px; margin-left: 2px; }
+.embed-youtube:hover .yt-play { background: rgba(10, 10, 14, 0.72); }
+.yt-info { display: grid; gap: 4px; padding: 10px 14px 12px; }
+.yt-title {
+  font-size: 14px; font-weight: 600; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.yt-channel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); min-width: 0; }
+.yt-logo { color: #ff3b3b; display: inline-grid; }
+.yt-logo .ri { width: 15px; height: 15px; }
+

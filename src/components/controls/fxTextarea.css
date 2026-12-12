@@ -1,0 +1,42 @@
+/* ------------------------------------------- animated input (FxTextarea) */
+
+.fx-input {
+  position: relative; flex: 1; min-width: 0;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur-slow) var(--ease-out);
+}
+.fx-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* textarea and mirror must lay text out identically */
+.fx-input textarea,
+.fx-mirror {
+  font: inherit; font-size: 14px; line-height: 20px; letter-spacing: normal; tab-size: 4;
+  padding: 8px 10px; margin: 0; border: 0;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+}
+.fx-input textarea {
+  position: relative; z-index: 1; display: block; width: 100%;
+  /* 36 + the 1px border on each side = 38px, the same height as the buttons */
+  min-height: 36px; max-height: 160px; field-sizing: content; overflow-y: auto; scrollbar-width: none;
+  resize: none; outline: none; background: transparent;
+  color: transparent; caret-color: transparent; /* the mirror + our caret do the drawing */
+}
+.fx-input textarea::placeholder { color: var(--muted); }
+/* past its full height: a thin scrollbar; the mirror keeps the same gutter so lines wrap alike */
+.fx-input.scrollable textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+.fx-input.scrollable .fx-mirror { scrollbar-width: thin; scrollbar-gutter: stable; }
+.fx-input textarea::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: transparent; }
+
+.fx-mirror { position: absolute; inset: 0; overflow: hidden; color: var(--text); pointer-events: none; }
+.fx-mirror > span { position: relative; }
+/* a trailing newline is a line of its own in the textarea; give the mirror one too */
+.fx-mirror::after { content: "\200b"; }
+.fx-layer { position: absolute; top: 0; left: 0; width: 100%; height: 0; overflow: visible; }
+.fx-ghost { position: absolute; display: inline-block; white-space: pre; color: var(--text); pointer-events: none; will-change: transform, opacity; }
+.fx-caret {
+  position: absolute; top: 0; left: 0; width: 2px; border-radius: 1px;
+  background: var(--accent-bright); box-shadow: 0 0 8px var(--accent-glow);
+  will-change: transform;
+  transition: transform 90ms var(--ease-out-expo), height 90ms var(--ease-out-expo), opacity var(--dur) var(--ease-out);
+}
+.fx-caret.hidden { opacity: 0; }

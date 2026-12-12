@@ -1,0 +1,18 @@
+import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+const dir = "dist-web/";
+const assets = (await readdir(dir + "assets")).sort().map((file) => "/assets/" + encodeURIComponent(file));
+await copyFile("app-icon.png", dir + "icon.png");
+const files = ["/", "/manifest.webmanifest", "/icon.png", ...assets];
+const code = await readFile("scripts/worker.js", "utf8");
+const version = createHash("sha256")
+  .update(code)
+  .update(JSON.stringify(files))
+  .update(await readFile(dir + "index.html"))
+  .update(await readFile(dir + "_headers"))
+  .digest("hex")
+  .slice(0, 16);
+await writeFile(
+  dir + "sw.js",
+  "const files=" + JSON.stringify(files) + ", version=" + JSON.stringify(version) + ";\n" + code,
+);

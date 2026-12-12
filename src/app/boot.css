@@ -1,0 +1,14 @@
+/* Starting up (App.tsx): an arc that runs round and stretches, in your accent.
+   Fades in after a moment, so a quick start doesn't flash it. */
+.boot { animation: boot-in 300ms ease-out 250ms both; }
+.boot-spinner { width: 40px; height: 40px; animation: boot-turn 1.4s linear infinite; }
+.boot-spinner circle { fill: none; stroke-width: 4; stroke-linecap: round; }
+.boot-spinner-track { stroke: var(--panel-2); }
+.boot-spinner-arc {
+  stroke: var(--accent); stroke-dasharray: 1 126; stroke-dashoffset: 0;
+  filter: drop-shadow(0 0 6px var(--accent-glow));
+  animation: boot-stretch 1.4s ease-in-out infinite;
+}
+/* Reduce motion: a steady arc that just turns slowly */
+.reduce-motion .boot-spinner { animation-duration: 3s; }
+.reduce-motion .boot-spinner-arc { animation: none; stroke-dasharray: 60 126; }

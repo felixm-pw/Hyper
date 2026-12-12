@@ -1,0 +1,69 @@
+/* a deleted message: just a quiet note where it was */
+.msg.deleted .body { background: none; border: 1px dashed var(--border); color: var(--muted); font-style: italic; }
+
+/* ---------------------------------------------------------------- editing */
+.edited-tag { font-size: 0.75em; opacity: 0.6; white-space: nowrap; }
+/* the message being edited: its bubble becomes a text box */
+.msg.editing { width: min(520px, 75%); }
+.edit-box { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.edit-box textarea {
+  display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden;
+  font: inherit; line-height: inherit; color: var(--text);
+  background: var(--panel-2); border: none; border-radius: 12px; padding: 8px 12px;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent-glow);
+  outline: none; animation: fx-fade var(--dur) var(--ease-out) both;
+}
+.msg.own .edit-box textarea { background: color-mix(in oklab, var(--accent) 38%, var(--bg)); }
+.edit-hint { font-size: 11px; color: var(--muted); padding: 0 4px; }
+.msg.own .edit-hint { text-align: right; }
+.edit-hint .link { font-size: inherit; color: var(--accent-bright); }
+.edit-hint .link:hover { text-decoration: underline; }
+
+/* --------------------------------------------------- day divider (both) */
+
+.day-divider {
+  display: flex; align-items: center; gap: 10px; margin: 10px 0 2px;
+  font-size: 12px; color: var(--muted); user-select: none;
+}
+.day-divider::before { content: ""; flex: 1; height: 1px; background: var(--border); }
+.day-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.timeline-content > .day-divider:first-of-type { margin-top: 0; }
+
+/* ------------------------------------ compact messages (Discord style) */
+/* Settings → Appearance → Messages. One line per message:
+   [time] [name] [message], the time only on a group's first line. */
+
+.timeline-content:has(> .msg.compact) { gap: 0; }
+.msg.compact {
+  max-width: none; align-self: stretch; margin: 0; padding: 1px 8px; border-radius: 6px;
+  display: grid; grid-template-columns: var(--c-time-w, 44px) max-content minmax(0, 1fr); column-gap: 10px; align-items: start; line-height: 20px;
+  transform-origin: left center;
+}
+/* no extra gap when a new group starts (a later time): every line is spaced the same */
+.day-divider + .msg.compact { margin-top: 4px; }
+.msg.compact:hover { background: rgba(255, 255, 255, 0.035); }
+.msg.compact > :nth-child(n + 3) { grid-column: 3; }
+.msg.compact .c-time {
+  font-size: 11px; line-height: 20px; color: var(--muted); text-align: right; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.msg.compact.grouped .c-time { visibility: hidden; }
+.msg.compact.grouped:hover .c-time { visibility: visible; }
+.msg.compact .sender { font-weight: 700; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+
+/* no bubble: just the text */
+.msg.compact .body,
+.msg.compact.own .body,
+.msg.compact.deleted .body {
+  width: auto; margin: 0; padding: 0; border: none; border-radius: 0; background: none;
+}
+.msg.compact.deleted .body { color: var(--muted); font-style: italic; }
+.msg.compact.media .body,
+.msg.compact.sticker .body { padding: 2px 0; }
+.msg.compact.media .body.caption { background: none; padding: 0; margin-top: 2px; border-radius: 0; }
+.msg.compact.jumbo .body { padding: 0; }
+.msg.compact.editing { width: auto; }
+.msg.compact .seen,
+.msg.compact.own .seen { justify-content: flex-start; }
+.msg.compact .embeds { margin-top: 4px; }
+.msg.compact.own .embeds { align-items: flex-start; }

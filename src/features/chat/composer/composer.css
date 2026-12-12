@@ -1,0 +1,28 @@
+/* ------------------------------------------------------------- composer */
+
+.composer { border-top: 1px solid var(--border); padding: 10px 16px; position: relative; }
+.composer .row { display: flex; gap: 8px; align-items: flex-end; }
+.icon {
+  padding: 0; width: 38px; height: 38px; flex: none;
+  display: inline-grid; place-items: center; color: var(--muted);
+}
+.icon:hover:not(:disabled) { color: var(--text); }
+.icon.primary, .icon.recording { color: var(--accent-text); }
+.ri { display: inline-grid; width: 20px; height: 20px; }
+.ri svg { width: 100%; height: 100%; }
+.icon.recording { background: var(--danger); border-color: var(--danger); animation: fx-pulse 1.2s ease-in-out infinite; }
+.picker {
+  /* the message box's emoji button: the same panel as a message's Add Reaction */
+  position: absolute; bottom: calc(100% + 6px); left: 16px; max-width: calc(100% - 32px);
+  background: var(--menu); border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  transform-origin: bottom left;
+  animation: fx-pop var(--dur) var(--ease-out) backwards;
+}
+.picker.closing { pointer-events: none; }
+.picker > .muted { grid-column: 1 / -1; margin: 4px; }
+.emoji { padding: 4px; width: var(--cell); height: var(--cell); box-sizing: border-box; background: none; border-color: transparent; }
+.emoji:hover:not(:disabled) { background: var(--panel-2); border-color: transparent; }
+.emoji img { width: 28px; height: 28px; object-fit: contain; display: block; margin: auto; transition: transform var(--dur) var(--ease-back); }
+.emoji:hover img { transform: scale(1.25); }

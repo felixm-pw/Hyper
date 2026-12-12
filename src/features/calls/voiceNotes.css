@@ -1,0 +1,48 @@
+/* ---------------------------------------------------------- voice notes */
+/* The message box (emoji, attach, text) slides down out of its slot and the
+   voice bar takes its place; the slot clips only while the bar is around. */
+.composer-slot { position: relative; flex: 1; min-width: 0; display: flex; }
+.composer-slot.voice { overflow: hidden; }
+.composer-text {
+  flex: 1; min-width: 0; display: flex; gap: 8px; align-items: flex-end;
+  transition: transform 380ms var(--ease-out), opacity 260ms var(--ease-out);
+}
+.composer-text.away { transform: translateY(110%); opacity: 0; pointer-events: none; }
+
+.voice-bar {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 10px;
+  padding: 0 12px 0 0; min-height: 38px;
+  animation: voice-in 300ms var(--ease-out) 60ms backwards;
+}
+/* leaving: it rolls up and out as the message box rolls up into its place */
+.voice-bar.leaving { animation: voice-out 380ms var(--ease-out) forwards; pointer-events: none; }
+
+/* the mic (recording), then play/pause (review), at the left */
+.voice-lead {
+  flex: none; width: 38px; height: 38px; padding: 0; border-radius: var(--radius);
+  display: grid; place-items: center; color: #fff;
+}
+.voice-lead.recording { background: var(--danger); }
+.voice-lead.recording .ri { animation: voice-breathe 1.4s ease-in-out infinite; }
+button.voice-lead { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.voice-lead:hover:not(:disabled) { border-color: var(--accent); filter: brightness(1.08); }
+button.voice-lead:active:not(:disabled) { transform: none; }
+
+.voice-wave {
+  flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; gap: 2px; overflow: hidden;
+}
+.voice-wave.live { justify-content: flex-end; }
+.voice-bar.review .voice-wave { cursor: pointer; }
+.voice-wave-bar {
+  flex: none; width: 3px; min-height: 3px; border-radius: 2px; background: var(--muted); opacity: 0.55;
+  transition: height 90ms linear, background-color 120ms linear, opacity 120ms linear;
+}
+.voice-wave.live .voice-wave-bar:last-child { background: var(--danger); opacity: 1; }
+.voice-wave-bar.played { background: var(--accent-bright); opacity: 1; }
+.voice-time { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+
+/* the record button: red while it's the stop button */
+.icon.voice-button.recording { animation: none; }
+.reduce-motion .composer-text { transition: none; }
+.reduce-motion .voice-bar { animation: none; }
+.reduce-motion .voice-bar.leaving { opacity: 0; }

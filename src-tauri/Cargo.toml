@@ -1,0 +1,57 @@
+[package]
+name = "hyper-app"
+version = "0.1.5"
+description = "A lightweight Matrix client"
+edition = "2021"
+
+[lib]
+name = "hyper_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = ["tray-icon"] }
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "2"
+arboard = "3"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+
+# Matrix: sync, E2EE, sqlite store (bundled, since Windows has no system sqlite).
+matrix-sdk = { version = "0.20", features = ["bundled-sqlite"] }
+matrix-sdk-ui = "0.20"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "sync", "net", "io-util", "time", "macros"] }
+futures-util = "0.3"
+anyhow = "1"
+url = "2"
+mime = "0.3"
+ammonia = "4"
+percent-encoding = "2"
+# 7TV import (already built for matrix-sdk; no extra features).
+reqwest = { version = "0.13", default-features = false }
+getrandom = "0.3"
+# The OS keychain for session tokens + store passphrase: Windows Credential
+# Manager, macOS Keychain, Linux Secret Service (GNOME Keyring / KWallet).
+# Each backend is only compiled on its own OS. Without one, keyring silently
+# falls back to an in-memory store (logged out on every restart).
+keyring = { version = "3.6", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
+# Logs from the SDK (set RUST_LOG to override the default filter).
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Crypto is painfully slow unoptimised; optimise dependencies even in dev builds.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+# no panic = "abort": matrix-sdk recovers from panics in its background tasks,
+# which abort would turn into the whole app closing.

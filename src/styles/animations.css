@@ -1,0 +1,113 @@
+@keyframes fx-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fx-slide-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fx-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fx-shake {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-4px); }
+  60% { transform: translateX(3px); }
+}
+
+@keyframes fx-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 107, 107, 0.55); }
+  50% { box-shadow: 0 0 0 6px rgba(239, 107, 107, 0); }
+}
+
+@keyframes fx-locked { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+@keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
+
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+
+@keyframes fx-check {
+  0% { opacity: 0; transform: scale(0.4) rotate(-20deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes fx-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+@keyframes lightbox-fade-out { to { opacity: 0; } }
+
+@keyframes lightbox-out { to { opacity: 0; transform: translateY(8px) scale(0.96); } }
+
+@keyframes typing-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+@keyframes typing-in { from { opacity: 0; transform: translateY(6px) scale(0.92); } }
+
+@keyframes typing-out { to { opacity: 0; transform: translateY(4px) scale(0.96); } }
+
+@keyframes seen-in { from { opacity: 0; transform: scale(0.4); } }
+
+@keyframes call-answer-pulse {
+  0%, 100% { box-shadow: 0 6px 18px rgba(48, 164, 108, 0.4), 0 0 0 0 rgba(48, 164, 108, 0.45); }
+  50% { box-shadow: 0 6px 18px rgba(48, 164, 108, 0.4), 0 0 0 10px rgba(48, 164, 108, 0); }
+}
+
+@keyframes call-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@keyframes call-fade-out { to { opacity: 0; } }
+
+@keyframes call-me-in { from { opacity: 0; transform: translateX(24px) scale(0.9); } }
+
+@keyframes call-rise { from { opacity: 0; transform: translateY(8px); } }
+
+@keyframes context-in { from { opacity: 0; transform: translateY(-4px); } }
+
+@keyframes context-out { to { opacity: 0; } }
+
+@keyframes voice-in { from { opacity: 0; } }
+
+@keyframes voice-out { to { opacity: 0; transform: translateY(-110%); } }
+
+@keyframes voice-breathe { 50% { opacity: 0.55; } }
+
+@keyframes voice-status-in { from { opacity: 0; transform: translateY(8px); } }
+
+@keyframes msg-flash { 0%, 30% { box-shadow: 0 0 0 2px var(--accent-bright), 0 0 18px var(--accent-glow); } }
+
+@keyframes boot-in { from { opacity: 0; transform: scale(0.9); } }
+
+@keyframes boot-turn { to { transform: rotate(360deg); } }
+
+@keyframes boot-stretch {
+  0% { stroke-dasharray: 1 126; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 90 126; stroke-dashoffset: -30; }
+  100% { stroke-dasharray: 90 126; stroke-dashoffset: -124; }
+}
+
+@keyframes call-video-in { from { opacity: 0; transform: scale(0.96); } }
+
+@keyframes call-video-in-mirror { from { opacity: 0; transform: scaleX(-1) scale(0.96); } to { transform: scaleX(-1); } }
+
+@keyframes drop-bob { 50% { transform: translateY(-4px); } }
+
+@keyframes drop-reject-in { from { opacity: 0.6; } }
+
+@keyframes drop-reject-out { to { opacity: 0; transform: scale(0.985); } }
+
+@keyframes drop-shake {
+  10%, 90% { transform: translateX(-2px) rotate(-2deg); }
+  20%, 80% { transform: translateX(4px) rotate(3deg); }
+  30%, 50%, 70% { transform: translateX(-7px) rotate(-5deg); }
+  40%, 60% { transform: translateX(7px) rotate(5deg); }
+}
+
+@keyframes emoji-upload-pulse { to { opacity: 0.85; } }
+
+@keyframes dlg-fade-out { to { opacity: 0; } }
+
+@keyframes key-spin { to { transform: rotate(360deg); } }

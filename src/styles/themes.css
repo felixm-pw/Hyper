@@ -1,0 +1,20 @@
+:root {
+  --bg: #15161a;
+  --panel: #1c1e24;
+  --panel-2: #24272f;
+  --border: #2e323c;
+  --text: #e6e8ee;
+  --muted: #8b91a0;
+  --accent: #7c6cf2;
+  --accent-bright: #b9b0ff;
+  --accent-glow: color-mix(in srgb, var(--accent) 45%, transparent);
+  /* menus, the deep login/welcome backdrop, a tinted panel (theme.ts sets all of these from your colour) */
+  --menu: #1e1f26;
+  --deep: #15121f;
+  --tint-panel: #2a2540;
+  --accent-text: #fff;
+  --danger: #ef6b6b;
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--bg);
+}

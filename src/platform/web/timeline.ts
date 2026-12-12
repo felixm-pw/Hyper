@@ -1,0 +1,222 @@
+import { EventType, ReceiptType, RelationType, MsgType, type MatrixEvent, type Room } from "matrix-js-sdk";
+import type { Item, Reaction, TimelinePatch } from "@/types";
+import type { ClientApi } from "../contracts";
+import { client } from "./session";
+import { download } from "./media";
+export function room(id: string) {
+  const r = client().getRoom(id);
+  if (!r) throw Error("Room unavailable");
+  return r;
+}
+const text = (s: unknown) => (typeof s === "string" ? s : "");
+const messages = (r: Room) => r.getLiveTimeline().getEvents();
+function rows(r: Room) {
+  const me = client().getUserId();
+  const list: Item[] = [];
+  const byId = new Map<string, Item>();
+  const relations: MatrixEvent[] = [];
+  for (const e of messages(r)) {
+    const id = e.getId(),
+      sender = e.getSender();
+    if (!id || !sender) continue;
+    if (e.getRelation()?.rel_type === RelationType.Replace || e.getType() === EventType.Reaction) {
+      relations.push(e);
+      continue;
+    }
+    if (!["m.room.message", "m.room.encrypted", "m.sticker"].includes(e.getType())) continue;
+    const b = e.getContent();
+    const type = text(b.msgtype).slice(2);
+    const kind: Item["kind"] = e.isRedacted()
+      ? "deleted"
+      : e.getType() === "m.room.encrypted" || e.isDecryptionFailure()
+        ? "utd"
+        : e.getType() === "m.sticker"
+          ? "sticker"
+          : ((["image", "file", "audio", "video", "emote", "notice"] as const).find((k) => k === type) ??
+            "text");
+    const own = sender === me;
+    const valid = !e.status && kind !== "deleted" && kind !== "utd";
+    const reply = e.replyEventId;
+    const parent = reply ? byId.get(reply) : undefined;
+    const body = text(b.body);
+    const file = text(b.filename);
+    const item: Item = {
+      id,
+      target: id,
+      sender,
+      own,
+      ts: e.getTs(),
+      kind,
+      body: file || body,
+      caption: file && file !== body ? body : null,
+      readBy: r
+        .getReceiptsForEvent(e)
+        .filter((x) => x.type === ReceiptType.Read && x.userId !== me)
+        .map((x) => x.userId),
+      senderName: e.sender?.name,
+      editable: valid && own && ["text", "emote"].includes(kind),
+      deletable: own && valid,
+      replyable: valid,
+      width: Number(b.info?.w) || undefined,
+      height: Number(b.info?.h) || undefined,
+      size: Number(b.info?.size) || undefined,
+      mime: text(b.info?.mimetype),
+      replyTo: reply
+        ? {
+            target: reply,
+            sender: parent?.sender,
+            senderName: parent?.senderName,
+            body: parent?.body,
+            kind: parent?.kind,
+          }
+        : null,
+    };
+    byId.set(id, item);
+    list.push(item);
+  }
+  for (const e of relations) {
+    const rel = e.getRelation();
+    const item = rel?.event_id ? byId.get(rel.event_id) : undefined;
+    if (!rel || !item || item.kind === "deleted" || e.isRedacted()) continue;
+    if (rel.rel_type === RelationType.Replace && item.sender === e.getSender()) {
+      item.body = text(e.getContent()["m.new_content"]?.body);
+      item.edited = true;
+    } else if (rel.rel_type === RelationType.Annotation && typeof rel.key === "string") {
+      const reactions: Reaction[] = (item.reactions ??= []);
+      let reaction = reactions.find((v) => v.key === rel.key);
+      if (!reaction) {
+        reaction = { key: rel.key, mine: false, count: 0, senders: [] };
+        reactions.push(reaction);
+      }
+      if (!reaction.senders.includes(e.getSender()!)) {
+        reaction.senders.push(e.getSender()!);
+        reaction.count++;
+      }
+      if (e.getSender() === me) reaction.mine = true;
+    }
+  }
+  return list;
+}
+let current: { id: string; receive: (patch: TimelinePatch) => void; previous: Item[] } | undefined;
+export const isOpen = (id?: string) => !!current && id === current.id;
+function publish(next: Item[]) {
+  if (!current) return;
+  const { previous, receive } = current;
+  let start = 0,
+    end = 0;
+  const same = (a: Item, b: Item) => a.id === b.id && JSON.stringify(a) === JSON.stringify(b);
+  const n = Math.min(previous.length, next.length);
+  while (start < n && same(previous[start], next[start])) start++;
+  while (end < n - start && same(previous[previous.length - end - 1], next[next.length - end - 1])) end++;
+  current.previous = next;
+  if (!previous.length || start + end !== Math.max(previous.length, next.length))
+    receive({ start, remove: previous.length - start - end, items: next.slice(start, next.length - end) });
+}
+export function refresh(id?: string) {
+  if (!current || (id && current.id !== id)) return;
+  const target = current,
+    r = room(target.id),
+    items = rows(r);
+  const oldItems = new Map(target.previous.map((v) => [v.id, v]));
+  for (const [index, item] of items.entries()) {
+    const event = r.findEventById(item.id)!;
+    if (!event) continue;
+    const b = event.getContent();
+    const old = oldItems.get(item.id);
+    if (item.kind === "deleted") continue;
+    item.mediaUrl = old?.mediaUrl;
+    item.senderAvatar = old?.senderAvatar;
+    const attachment = ["image", "video", "audio", "sticker", "file"].includes(item.kind);
+    const media =
+      item.mediaUrl || (attachment ? download(b.file?.url ?? b.url, b.file, item.mime ?? undefined) : null);
+    const avatar = item.senderAvatar || download(event.sender?.getMxcAvatarUrl());
+    if ((media && !item.mediaUrl) || (avatar && !item.senderAvatar))
+      void Promise.all([media, avatar]).then(([mediaUrl, senderAvatar]) => {
+        if (current !== target || target.previous !== items) return;
+
+        const updated = { ...item, mediaUrl, senderAvatar };
+        items[index] = updated;
+        target.receive({ start: index, remove: 1, items: [updated] });
+      });
+  }
+  publish(items);
+}
+export const timeline: Pick<
+  ClientApi,
+  | "openRoom"
+  | "closeRoom"
+  | "loadOlder"
+  | "sendText"
+  | "sendReply"
+  | "editMessage"
+  | "toggleReaction"
+  | "markRead"
+  | "sendTyping"
+  | "deleteMessage"
+  | "latestMessage"
+> = {
+  async openRoom(id, receive) {
+    current = { id, receive, previous: [] };
+    refresh();
+  },
+  async closeRoom() {
+    current = undefined;
+  },
+  async loadOlder(id) {
+    const r = room(id);
+    const token = r.oldState.paginationToken;
+    if (!token) return true;
+    await client().scrollback(r, 40);
+    refresh(id);
+    return !r.oldState.paginationToken || token === r.oldState.paginationToken;
+  },
+  async latestMessage(id) {
+    const r = room(id),
+      m = rows(r).at(-1);
+    return m ? { room: r.name, sender: m.senderName || m.sender, body: m.body, mine: m.own } : null;
+  },
+  async sendText(id, body) {
+    await client().sendTextMessage(id, body);
+  },
+  async sendReply(id, target, body) {
+    await client().sendMessage(id, {
+      msgtype: MsgType.Text,
+      body,
+      "m.relates_to": { "m.in_reply_to": { event_id: target } },
+    });
+  },
+  async editMessage(id, target, body) {
+    await client().sendMessage(id, {
+      msgtype: MsgType.Text,
+      body: "* " + body,
+      "m.new_content": { msgtype: MsgType.Text, body },
+      "m.relates_to": { rel_type: RelationType.Replace, event_id: target },
+    });
+  },
+  async toggleReaction(id, target, key) {
+    const c = client(),
+      existing = messages(room(id)).find(
+        (e) =>
+          e.getSender() === c.getUserId() &&
+          e.getRelation()?.event_id === target &&
+          e.getRelation()?.key === key,
+      );
+    if (existing) await c.redactEvent(id, existing.getId()!);
+    else
+      await c.sendEvent(id, EventType.Reaction, {
+        "m.relates_to": { rel_type: RelationType.Annotation, event_id: target, key },
+      });
+  },
+  async markRead(id, pub) {
+    const e = messages(room(id))
+      .filter((e) => !e.status)
+      .at(-1);
+    if (e) await client().sendReadReceipt(e, pub ? ReceiptType.Read : ReceiptType.ReadPrivate);
+  },
+  async sendTyping(id, on) {
+    await client().sendTyping(id, on, 30000);
+  },
+  async deleteMessage(id, target) {
+    await client().redactEvent(id, target);
+  },
+};

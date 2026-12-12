@@ -1,0 +1,40 @@
+/* ------------------------------------------------------------- controls */
+
+button, input, textarea { font: inherit; color: inherit; }
+button {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  cursor: pointer;
+  transition:
+    transform var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out),
+    box-shadow var(--dur-slow) var(--ease-out),
+    opacity var(--dur) var(--ease-out);
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+/* press: squish quickly, spring back on release */
+button:active:not(:disabled) { transform: scale(0.94); transition-duration: 60ms; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.primary:hover:not(:disabled) { box-shadow: 0 0 18px var(--accent-glow); }
+button.link { background: none; border: none; color: var(--accent-bright); padding: 0; }
+button.link:hover { text-decoration: underline; }
+
+input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur-slow) var(--ease-out);
+}
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+.center { height: 100%; display: grid; place-items: center; }
+.muted { color: var(--muted); }
+.pad { padding: 8px 16px; margin: 0; }
+.error { color: var(--danger); animation: fx-shake 360ms var(--ease-out); }
+.notice { color: var(--muted); }

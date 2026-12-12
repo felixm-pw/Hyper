@@ -1,0 +1,86 @@
+/* ------------------------------------------------------ reactions, replies */
+/* under a message: one chip per emoji, yours lit up; click to add/remove yours */
+.reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.msg.own .reactions { justify-content: flex-end; }
+.msg.compact .reactions, .msg.compact.own .reactions { justify-content: flex-start; }
+.reaction {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px;
+  border-radius: 999px; background: var(--panel-2); border: 1px solid transparent;
+  font-size: 13px; color: var(--text); line-height: 1;
+  animation: fx-pop var(--dur) var(--ease-back) backwards;
+}
+.reaction:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.18); }
+.reaction.mine {
+  background: color-mix(in oklab, var(--accent) 22%, var(--panel-2));
+  border-color: color-mix(in oklab, var(--accent) 70%, transparent);
+}
+.reaction img { width: 18px; height: 18px; object-fit: contain; display: block; }
+.reaction-emoji { font-size: 15px; }
+.reaction-count { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.reaction.mine .reaction-count { color: var(--accent-bright); }
+
+/* the right-click menu's quick row (like Discord's frequently used) */
+.quick-reactions { display: flex; gap: 6px; padding: 2px 2px 0; }
+.quick-reaction {
+  width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none;
+  border-radius: 10px; background: var(--panel-2); border: 1px solid transparent; font-size: 22px;
+}
+.quick-reaction img { width: 30px; height: 30px; object-fit: contain; display: block; }
+.quick-reaction:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); border-color: transparent; }
+.quick-reaction:hover img, .quick-reaction:hover span { transform: scale(1.15); }
+.quick-reaction img, .quick-reaction span { transition: transform var(--dur) var(--ease-back); }
+.quick-reaction.mine { border-color: color-mix(in oklab, var(--accent) 70%, transparent); }
+
+/* Add Reaction: the picker beside the menu */
+.reaction-picker {
+  --cell: 36px;
+  display: grid; grid-template-columns: repeat(8, var(--cell)); grid-auto-rows: auto; gap: 2px;
+  max-height: calc(8 * var(--cell)); overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: none; /* the wheel scrolls it */
+}
+.reaction-picker::-webkit-scrollbar { display: none; }
+.reaction-pick {
+  padding: 0; width: var(--cell); height: var(--cell); display: grid; place-items: center;
+  background: none; border-color: transparent; border-radius: 8px; font-size: 20px;
+}
+.reaction-pick:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); border-color: transparent; }
+.reaction-pick img { width: 26px; height: 26px; object-fit: contain; display: block; }
+.reaction-picker-label {
+  grid-column: 1 / -1; margin: 6px 4px 2px; align-self: end;
+}
+.reaction-picker-label:first-child { margin-top: 0; }
+.reaction-picker-label {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+
+/* a reply: what it answers, small, above it; click to go there */
+.reply-quote {
+  display: flex; align-items: center; gap: 6px; max-width: 100%; width: fit-content; margin: 0 0 3px;
+  padding: 2px 8px 2px 6px; border: none; border-left: 2px solid var(--reply-c, var(--accent)); border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04); color: var(--muted); font-size: 12.5px; text-align: left;
+}
+.msg.own .reply-quote { margin-left: auto; }
+.msg.compact .reply-quote, .msg.compact.own .reply-quote { margin-left: 0; }
+.reply-quote:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); border-color: var(--reply-c, var(--accent-bright)); color: var(--text); }
+/* the original writer's colour (white for your own): the line, arrow and name */
+.reply-quote .ri { width: 14px; height: 14px; flex: none; transform: scaleX(-1); color: var(--reply-c, inherit); }
+.reply-quote strong { flex: none; color: var(--reply-c, var(--text)); font-weight: 600; }
+.reply-quote-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the message you jumped to, briefly */
+.msg.flash .body { animation: msg-flash 1.4s ease-out; }
+
+/* the composer while replying: who you're answering, above the box */
+.composer-reply {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 6px 6px 6px 12px;
+  border-radius: 10px; background: var(--panel-2); font-size: 13px; color: var(--muted);
+  animation: fx-rise var(--dur) var(--ease-out) backwards;
+}
+.composer-reply .ri { width: 16px; height: 16px; flex: none; transform: scaleX(-1); color: var(--accent-bright); }
+.composer-reply strong { color: var(--text); font-weight: 600; flex: none; }
+.composer-reply-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-reply .icon { width: 28px; height: 28px; }
+
+/* right-click an emoji → Favourite: the 4 quick slots, the hovered one shows the new emoji */
+.favourite-slots { padding: 0; }
+.quick-reaction.previewing { border-color: var(--accent-bright); background: color-mix(in oklab, var(--accent) 18%, var(--panel-2)); }
+.quick-reaction.previewing img, .quick-reaction.previewing span { animation: fx-pop var(--dur) var(--ease-back); }

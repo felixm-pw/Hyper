@@ -1,0 +1,31 @@
+/* ------------------------------------------------ notifications (Notifications.tsx) */
+/* a page in the main pane, laid out like the settings pages (settings.css) */
+.room-view.notifications-view { position: absolute; inset: 0; z-index: 2; }
+.room-view.notifications-view.pane-ghost { z-index: 0; }
+.notifications-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--danger); color: #fff; font-size: 11.5px; font-weight: 700;
+}
+.notifications-empty { gap: 14px; }
+.notifications-empty-icon {
+  flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-bright);
+}
+.notifications-empty-icon .ri { width: 22px; height: 22px; }
+.notifications-empty-text { display: flex; flex-direction: column; gap: 2px; }
+/* one invite: a row of the section's card */
+.settings-row.invite { gap: 12px; padding: 12px 14px; transition: opacity var(--dur) var(--ease-out); }
+.settings-row.invite.busy { opacity: 0.7; }
+.invite-face .avatar { width: 40px; height: 40px; border-radius: 12px; font-size: 16px; }
+.invite-face.server .avatar { border-radius: 14px; }
+.invite-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.invite-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invite-what { font-size: 12.5px; color: var(--muted); }
+.invite-what b { color: var(--text); font-weight: 600; }
+.invite-meta { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invite-error { font-size: 12px; color: var(--danger); }
+.invite-actions { flex: none; display: flex; gap: 8px; }
+.invite-actions button { padding: 6px 14px; }
+.invite-decline:hover:not(:disabled) { color: #fff; background: #e5484d; border-color: #e5484d; }
+/* the bell, lit while its pane is open */
+.rail-item.active .rail-icon.action { background: var(--accent); color: var(--accent-text); }

@@ -1,0 +1,46 @@
+/* ------------------------------------- files waiting to send (attachments.tsx) */
+.pending-tile.pending-file {
+  width: 220px; display: flex; align-items: center; gap: 10px; padding: 0 30px 0 10px;
+}
+.pending-file-icon {
+  flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent-bright);
+}
+.pending-file-icon .ri { width: 22px; height: 22px; }
+.pending-file-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pending-file-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pending-file-size { font-size: 11.5px; color: var(--muted); }
+
+/* dragging files over a chat */
+.drop-overlay {
+  position: absolute; inset: 8px; z-index: 20; display: grid; place-items: center; pointer-events: none;
+  border-radius: 16px; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(3px);
+  animation: fx-fade var(--dur) var(--ease-out) both;
+}
+.drop-card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 13px; }
+.drop-card strong { font-size: 17px; }
+.drop-icon {
+  width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 6px;
+  background: color-mix(in srgb, var(--accent) 22%, var(--panel)); color: var(--accent-bright);
+  animation: drop-bob 1.2s ease-in-out infinite;
+}
+.drop-icon .ri { width: 28px; height: 28px; }
+.reduce-motion .drop-icon { animation: none; }
+/* files over the size limit: red, the icon shakes, then it fades away */
+.drop-overlay.rejected {
+  border-color: color-mix(in srgb, #e5484d 75%, transparent);
+  background: color-mix(in srgb, #3a0d12 72%, transparent);
+  animation: drop-reject-in 180ms var(--ease-out) both;
+}
+.drop-overlay.rejected.leaving { animation: drop-reject-out 300ms var(--ease-out) both; }
+.drop-overlay.rejected .drop-icon {
+  background: color-mix(in srgb, #e5484d 28%, var(--panel)); color: #ff8589;
+  animation: drop-shake 480ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+.drop-overlay.rejected strong { color: #ffb3b5; }
+.drop-names {
+  max-width: min(460px, 80%); font-size: 13px; color: var(--text); white-space: pre-line;
+  overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+}
+.reduce-motion .drop-overlay.rejected .drop-icon { animation: none; }

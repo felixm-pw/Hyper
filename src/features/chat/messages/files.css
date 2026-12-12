@@ -1,0 +1,24 @@
+/* ------------------------------------------- a file in a chat (Message.tsx) */
+/* the link-embed card (embeds.css: .embed, .gh-*), with the file type's colour */
+.file-card { --c: var(--accent); min-height: 0; }
+.file-card.pdf { --c: #e5484d; }
+.file-card.zip { --c: #f5a524; }
+.file-card.text { --c: #4c9aff; }
+.file-card:focus-visible { outline-color: var(--c); }
+.file-card-icon {
+  width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--c) 16%, var(--panel)); color: var(--c);
+  transition: transform var(--dur) var(--ease-out);
+}
+.file-card-icon .ri { width: 24px; height: 24px; }
+.file-card:hover .file-card-icon { transform: scale(1.05); }
+/* where the embeds have their site's logo: download */
+.file-card-save {
+  position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; padding: 0;
+  display: grid; place-items: center; border-radius: 8px;
+  background: none; border: none; color: var(--muted); opacity: 0.7; cursor: pointer;
+  transition: opacity var(--dur) var(--ease-out), background var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+}
+.file-card-save .ri { width: 18px; height: 18px; }
+.file-card-save:hover { opacity: 1; color: var(--text); background: rgba(255, 255, 255, 0.08); }
+.file-card .gh-head { padding-right: 28px; }

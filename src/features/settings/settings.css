@@ -1,0 +1,621 @@
+/* ------------------------------------------------------ your corner */
+
+/* at the foot of the sidebar: picture, short username, settings */
+/* as tall as the message box beside it (1px line + 10px + 38px + 10px), so
+   the line above it runs straight on into the message box's */
+.me-panel {
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 10px; min-height: 59px;
+  border-top: 1px solid var(--border); background: var(--panel); position: relative; z-index: 4;
+}
+.me-panel .avatar { width: 32px; height: 32px; border-radius: 10px; font-size: 13px; flex: none; }
+/* the name: click to copy your full ID */
+.me-name {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  background: none; border: none; padding: 3px 6px; border-radius: 8px; text-align: left;
+}
+.me-name:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); border: none; }
+.me-short { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+.me-copied { color: var(--accent-bright); display: inline-block; animation: fx-rise var(--dur) var(--ease-out) backwards; }
+.icon.me-settings { width: 34px; height: 34px; }
+.icon.me-settings .ri { transition: transform 0.6s var(--ease-out); }
+.icon.me-settings.open { color: var(--accent-bright); border-color: var(--accent); }
+.icon.me-settings.open .ri { transform: rotate(90deg); }
+
+/* --------------------------------------------- settings menu (sidebar) */
+
+/* contacts and the settings menu share this space; the menu drops over it */
+.sidebar-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sidebar-body > .room-list { flex: 1; min-height: 0; }
+.settings-menu {
+  position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; gap: 4px;
+  padding: 8px; background: var(--panel); overflow-y: auto;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.settings-menu-title {
+  margin: 6px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted);
+}
+/* rows look like contact rows: a card each, the chosen one lit up and framed
+   by the same gliding .room-indicator as the contact list */
+.settings-item {
+  position: relative; display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 9px 10px; border-radius: 12px;
+  background: var(--panel-2); border: 1px solid rgba(255, 255, 255, 0.06);
+  animation: fx-slide-in var(--dur-slow) var(--ease-out) backwards;
+}
+.settings-item:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.14); }
+.settings-item:focus { outline: none; }
+.settings-item:focus-visible { border-color: rgba(255, 255, 255, 0.4); }
+.settings-item.active { background: color-mix(in oklab, var(--accent) 24%, var(--panel-2)); }
+.settings-item.active .settings-item-text > :first-child { font-weight: 600; }
+.settings-item.active .settings-item-icon { background: var(--accent); color: var(--accent-text); }
+.settings-item-icon { transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out); }
+.settings-item-icon {
+  flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--bg); color: var(--accent-bright);
+}
+.settings-item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.settings-item-hint { font-size: 11.5px; color: var(--muted); }
+
+/* --------------------------------------------- settings panel (main) */
+
+.settings-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.settings-head { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--border); }
+.settings-head h2 { margin: 0; font-size: 18px; }
+.settings-head-icon { color: var(--accent-bright); display: grid; }
+/* full width so the scrollbar sits at the page's right edge; the right padding keeps the content 672px wide (percent padding is of the page) */
+.settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px max(24px, calc(100% - 696px)) 40px 24px; }
+.settings-body > * { animation: fx-rise var(--dur-slow) var(--ease-out) backwards; }
+.settings-body > :nth-child(2) { animation-delay: 60ms; }
+.settings-body > :nth-child(3) { animation-delay: 120ms; }
+.settings-section { margin-bottom: 26px; }
+/* short rows (About): one narrow width for all of them, so they still line up */
+.settings-section.compact { max-width: 320px; }
+.settings-section.compact .settings-label { width: 90px; }
+.settings-section h3 {
+  margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted);
+}
+/* rows in a section join into one rounded card */
+.settings-row {
+  display: flex; align-items: center; gap: 16px; padding: 10px 14px;
+  background: var(--panel); border: 1px solid var(--border);
+}
+.settings-row + .settings-row { border-top: none; }
+.settings-section h3 + .settings-row { border-radius: 12px 12px 0 0; }
+.settings-row:not(:has(+ .settings-row)) { border-radius: 0 0 12px 12px; }
+.settings-section h3 + .settings-row:not(:has(+ .settings-row)) { border-radius: 12px; }
+.settings-label { flex: none; width: 120px; color: var(--muted); font-size: 13px; }
+.settings-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.settings-value.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.settings-note { font-size: 12.5px; line-height: 1.5; margin: 8px 2px 0; }
+.settings-verify { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.settings-verify > button { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.settings-verify > button .ri { width: 18px; height: 18px; }
+.settings-verify .settings-note { margin: 0; }
+.icon.small { width: 28px; height: 28px; }
+.icon.small .ri { width: 16px; height: 16px; }
+
+button.danger {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: color-mix(in oklab, var(--danger) 18%, var(--panel-2));
+  border-color: color-mix(in oklab, var(--danger) 55%, transparent);
+}
+button.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  box-shadow: 0 0 16px color-mix(in oklab, var(--danger) 35%, transparent);
+}
+button.danger .ri { width: 18px; height: 18px; }
+.settings-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid color-mix(in oklab, var(--danger) 45%, transparent);
+  background: color-mix(in oklab, var(--danger) 8%, var(--panel));
+  animation: fx-pop var(--dur-slow) var(--ease-out) backwards;
+}
+.settings-confirm > span { flex: 1 1 260px; font-size: 13px; }
+
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pill.good { background: rgba(80, 200, 120, 0.16); color: #7fe0a0; }
+.pill.warn { background: rgba(240, 184, 110, 0.16); color: #f0b86e; }
+.pill.muted { background: var(--panel-2); color: var(--muted); }
+
+.settings-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer;
+  padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border);
+}
+.settings-toggle > span { display: flex; flex-direction: column; gap: 2px; }
+/* switch */
+.settings-toggle input {
+  appearance: none; flex: none; width: 40px; height: 22px; border-radius: 999px; margin: 0; cursor: pointer;
+  position: relative; background: var(--panel-2); border: 1px solid var(--border);
+  transition: background var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+.settings-toggle input::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; transition: transform var(--dur) var(--ease-back);
+}
+.settings-toggle input:checked { background: var(--accent); border-color: var(--accent); }
+.settings-toggle input:checked::after { transform: translateX(18px); }
+
+/* Account: your avatar blurred into a glow, like a contact row */
+.profile-card {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 16px;
+  padding: 18px 20px; border-radius: 16px; margin-bottom: 26px; border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.profile-card .room-bg img { transform: scale(1.5); filter: blur(22px) saturate(1.8) brightness(0.75); }
+.profile-card .room-bg.solid { opacity: 0.7; }
+.profile-card .avatar { width: 64px; height: 64px; border-radius: 16px; font-size: 26px; }
+/* your picture: click (or drop an image on it) to change it */
+.profile-card-avatar {
+  position: relative; flex: none; padding: 0; border: none; background: none; border-radius: 16px;
+  transition: transform var(--dur) var(--ease-back);
+}
+.profile-card-avatar:hover:not(:disabled) { background: none; border: none; transform: scale(1.04); }
+.profile-card-avatar:focus-visible { box-shadow: 0 0 0 2px var(--accent-bright); outline: none; }
+.profile-card-avatar-edit {
+  position: absolute; inset: 0; border-radius: 16px; display: grid; place-items: center; color: #fff;
+  background: rgba(8, 8, 12, 0.55); opacity: 0; transition: opacity var(--dur) var(--ease-out);
+}
+.profile-card-avatar-edit .ri { width: 24px; height: 24px; }
+.profile-card-avatar:hover .profile-card-avatar-edit,
+.profile-card-avatar:focus-visible .profile-card-avatar-edit,
+.profile-card-avatar.saving .profile-card-avatar-edit { opacity: 1; }
+.settings-note.error { color: #f07a7e; }
+.profile-card-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+.profile-card-name { font-size: 20px; font-weight: 700; }
+.profile-card-id { font-size: 13px; opacity: 0.85; overflow-wrap: anywhere; }
+.credits { margin: 0; padding-left: 18px; line-height: 1.8; font-size: 13px; }
+
+/* --------------------------------------------------------- Emoji tab */
+
+.emoji-mine { position: relative; }
+.emoji-pack-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.emoji-count { flex: 1; font-size: 12.5px; }
+.emoji-add { display: inline-flex; align-items: center; gap: 6px; }
+.emoji-add .ri { width: 18px; height: 18px; }
+.emoji-error { margin: 0 0 10px; }
+.emoji-empty { margin: 12px 2px 0; font-size: 13px; }
+
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.emoji-tile {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  min-height: 96px; padding: 12px 6px 8px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--border);
+  animation: fx-pop var(--dur-slow) var(--ease-out) backwards;
+  transition: border-color var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out);
+}
+.emoji-tile:hover { border-color: rgba(255, 255, 255, 0.14); }
+.emoji-tile img { width: 48px; height: 48px; object-fit: contain; flex: none; }
+.emoji-tile.busy { opacity: 0.5; pointer-events: none; }
+.emoji-tile.uploading img { opacity: 0.45; animation: emoji-upload-pulse 1.2s ease-in-out infinite alternate; }
+.emoji-tile.armed { border-color: color-mix(in oklab, var(--danger) 65%, transparent); }
+
+.emoji-code {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 2px 6px; border: none; border-radius: 6px; background: none;
+  font-size: 12px; color: var(--muted);
+}
+.emoji-code:hover:not(:disabled) { color: inherit; background: rgba(255, 255, 255, 0.06); }
+.emoji-code-input {
+  width: 100%; font-size: 12px; text-align: center; padding: 2px 4px; border-radius: 6px;
+  background: var(--bg); border: 1px solid var(--accent); color: inherit; outline: none;
+}
+.emoji-badge {
+  position: absolute; top: 5px; left: 5px; padding: 1px 5px; border-radius: 6px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  background: var(--bg); color: var(--muted);
+}
+/* the remove button shows on hover; armed (first click) it turns red */
+.emoji-remove {
+  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0;
+  display: grid; place-items: center; border-radius: 8px;
+  background: var(--bg); border-color: transparent; color: var(--muted); opacity: 0;
+}
+.emoji-remove .ri { width: 15px; height: 15px; }
+.emoji-tile:hover .emoji-remove, .emoji-remove:focus-visible, .emoji-tile.armed .emoji-remove { opacity: 1; }
+.emoji-remove:hover:not(:disabled) { color: inherit; border-color: var(--border); }
+.emoji-tile.armed .emoji-remove { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+/* dragging images over your pack */
+.emoji-drop-hint {
+  position: absolute; inset: -8px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 2px dashed var(--accent); border-radius: 16px; font-weight: 600; color: var(--accent-bright);
+  background: color-mix(in oklab, var(--bg) 82%, var(--accent));
+  opacity: 0; pointer-events: none; transition: opacity var(--dur) var(--ease-out);
+}
+.emoji-drop-hint .ri { width: 22px; height: 22px; }
+.emoji-mine.dragging .emoji-drop-hint { opacity: 1; }
+
+/* ------------------------------------------------- import from 7TV */
+
+.seventv { margin-bottom: 14px; }
+.seventv-bar {
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 8px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  transition: border-color var(--dur) var(--ease-out);
+}
+.seventv-bar:focus-within { border-color: var(--accent); }
+.seventv-mark {
+  flex: none; padding: 3px 7px; border-radius: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+  background: var(--bg); color: var(--accent-bright); border: 1px solid transparent;
+}
+.seventv-mark:hover:not(:disabled) {
+  border-color: var(--accent); background: color-mix(in oklab, var(--accent) 18%, var(--bg));
+}
+.seventv-bar input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: inherit; padding: 6px 2px; }
+.seventv-note { margin: 8px 2px 0; font-size: 13px; }
+.seventv-done { display: flex; align-items: center; gap: 6px; color: #7fe0a0; animation: fx-rise var(--dur-slow) var(--ease-out) backwards; }
+.seventv-done .ri { width: 16px; height: 16px; }
+
+.seventv-panel {
+  margin-top: 10px; border-radius: 14px; overflow: hidden;
+  background: var(--panel); border: 1px solid color-mix(in oklab, var(--accent) 45%, var(--border));
+  animation: fx-pop var(--dur-slow) var(--ease-out) backwards;
+}
+.seventv-head { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--border); }
+.seventv-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.seventv-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seventv-title .muted { font-size: 12px; }
+.seventv-head .link { font-size: 12.5px; }
+
+.seventv-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px;
+  padding: 10px; max-height: 340px; overflow-y: auto;
+}
+.seventv-grid.single { grid-template-columns: 140px; justify-content: center; }
+.seventv-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 10px 4px 6px; border-radius: 10px; background: var(--bg); border: 1.5px solid transparent;
+  transition: border-color var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out), background var(--dur) var(--ease-out);
+}
+.seventv-tile img { width: 40px; height: 40px; object-fit: contain; }
+.seventv-grid.single .seventv-tile img { width: 72px; height: 72px; }
+.seventv-tile:not(.chosen):not(.added) { opacity: 0.55; }
+.seventv-tile:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.18); opacity: 1; }
+.seventv-tile.chosen { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, var(--bg)); }
+.seventv-tile:disabled { cursor: default; }
+.seventv-tile.added { opacity: 0.45; }
+.seventv-code { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
+.seventv-badge {
+  position: absolute; top: 4px; left: 4px; padding: 0 4px; border-radius: 5px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  background: var(--panel-2); color: var(--muted);
+}
+.seventv-check {
+  position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--accent); color: var(--accent-text);
+  transform: scale(0); transition: transform var(--dur) var(--ease-back);
+}
+.seventv-check .ri { width: 12px; height: 12px; }
+.seventv-tile.chosen .seventv-check { transform: none; }
+
+.seventv-foot { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-top: 1px solid var(--border); }
+.seventv-foot > .muted { flex: 1; font-size: 12.5px; }
+.seventv-progress { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.seventv-progress-bar { height: 4px; border-radius: 99px; background: var(--bg); overflow: hidden; }
+.seventv-progress-bar > span {
+  display: block; height: 100%; background: var(--accent); transform-origin: left;
+  transition: transform 0.3s var(--ease-out);
+}
+
+/* a labelled text box, in the same card style as the toggles */
+.settings-field {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border);
+}
+.settings-field input { margin-top: 8px; width: 100%; }
+
+/* Audio: volume sliders, the device picker, the mic meter */
+.settings-section > .settings-field + .settings-field { margin-top: 8px; }
+.settings-field select {
+  margin-top: 8px; width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 8px 40px 8px 12px; outline: none; cursor: pointer;
+  /* our own chevron, with room to breathe (the built-in one hugs the edge) */
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23a3a3b3'%3E%3Cpath d='M12 13.17l4.95-4.95 1.41 1.42L12 16 5.64 9.64l1.41-1.42z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 18px;
+}
+.settings-field select:disabled { cursor: default; opacity: 0.6; }
+.settings-field select:focus { border-color: var(--accent); }
+.settings-field select option { background: var(--panel); }
+.settings-volume input[type="range"]:focus { box-shadow: none; }
+.settings-volume input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+.settings-volume-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-volume-value { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.settings-volume-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+/* the new-message sound picker under its slider: the folder button lines up with the play button */
+.settings-sound-row { margin-top: 12px; }
+.settings-field .settings-sound-row select { margin-top: 0; flex: 1; min-width: 0; }
+.settings-volume input[type="range"] {
+  appearance: none; flex: 1; margin: 0; height: 6px; border: none; padding: 0; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--panel-2) var(--fill, 0%));
+}
+.settings-volume input[type="range"]::-webkit-slider-thumb {
+  appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); transition: transform var(--dur) var(--ease-back);
+}
+.settings-volume input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.15); }
+.settings-mic-test button { padding: 5px 12px; }
+.mic-meter {
+  display: block; height: 8px; margin-top: 10px; border-radius: 999px; overflow: hidden; background: var(--panel-2);
+}
+.mic-meter > span {
+  display: block; height: 100%; transform-origin: left; transform: scaleX(0);
+  background: linear-gradient(to right, #50c878, #f0b86e 75%, #e05d5d);
+  background-size: 100% 100%;
+}
+.mic-meter:not(.live) { opacity: 0.5; }
+
+/* Appearance → Messages: two cards with a tiny preview of each style */
+.settings-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.settings-choice-option {
+  display: flex; flex-direction: column; gap: 2px; cursor: pointer; padding: 12px 14px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--border);
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.settings-choice-option:hover { border-color: rgba(255, 255, 255, 0.16); }
+.settings-choice-option.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.settings-choice-option input { position: absolute; opacity: 0; pointer-events: none; }
+.settings-choice-option:has(input:focus-visible) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+.style-preview {
+  display: flex; flex-direction: column; gap: 5px; height: 54px; margin-bottom: 8px; padding: 8px;
+  border-radius: 8px; background: var(--bg); justify-content: center;
+}
+.style-preview i { display: block; height: 8px; border-radius: 999px; background: var(--panel-2); }
+.style-preview.bubbles i { height: 10px; width: 45%; }
+.style-preview.bubbles i:nth-child(2) { align-self: flex-end; width: 35%; background: #3b3470; }
+.style-preview.bubbles i:nth-child(3) { width: 25%; }
+.style-preview.compact i { height: 6px; border-radius: 3px; position: relative; margin-left: 30%; }
+.style-preview.compact i::before {
+  content: ""; position: absolute; right: calc(100% + 6px); top: 0; width: 34px; height: 6px; border-radius: 3px;
+  background: var(--muted); opacity: 0.6;
+}
+.style-preview.compact i:nth-child(1) { width: 55%; }
+.style-preview.compact i:nth-child(2) { width: 40%; }
+.style-preview.compact i:nth-child(3) { width: 62%; }
+
+/* ------------------------------------ dialogs: add a server, add a friend */
+
+.dlg-backdrop.closing { animation: dlg-fade-out 160ms ease-in forwards; pointer-events: none; }
+.modal.dlg { position: relative; width: min(440px, calc(100vw - 32px)); padding: 26px 24px 20px; }
+.dlg-close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: none; background: none; color: var(--muted); }
+.dlg-close:hover:not(:disabled) { color: var(--text); background: var(--panel-2); border: none; }
+.dlg-step { display: flex; flex-direction: column; animation: fx-rise var(--dur) var(--ease-out) backwards; }
+.dlg-step h2 { margin: 0 0 4px; font-size: 20px; text-align: center; }
+.dlg-step > p.muted { margin: 0 0 18px; text-align: center; font-size: 13.5px; }
+.dlg-step > h2 + :not(p) { margin-top: 16px; } /* no subtitle: keep the gap */
+
+/* choose: two big rows */
+.add-server-options { display: flex; flex-direction: column; gap: 10px; }
+.add-server-option {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; text-align: left;
+  background: var(--panel-2); border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.add-server-option:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.16); background: color-mix(in oklab, var(--panel-2) 85%, white); }
+.add-server-option-icon { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: #fff; }
+.add-server-option-icon .ri { width: 22px; height: 22px; }
+.add-server-option-icon.create { background: #3ec27f; }
+.add-server-option-icon.join { background: var(--accent); }
+.add-server-option-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.add-server-option-text strong { font-size: 15px; }
+.add-server-option-text span { font-size: 12.5px; color: var(--muted); }
+.add-server-chevron { flex: none; font-size: 22px; color: var(--muted); line-height: 1; }
+
+/* create: the icon picker, a round dashed drop target */
+.add-server-icon {
+  align-self: center; width: 84px; height: 84px; margin-bottom: 14px; padding: 0; border-radius: 50%; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: none; border: 2px dashed rgba(255, 255, 255, 0.22); color: var(--muted); font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+.add-server-icon .ri { width: 24px; height: 24px; }
+.add-server-icon:hover:not(:disabled) { border-color: var(--accent-bright); color: var(--text); background: none; }
+.add-server-icon.has { border-style: solid; border-color: transparent; }
+.add-server-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.dlg-label { margin: 0 0 6px 2px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.dlg-input { width: 100%; margin-bottom: 16px; }
+.add-server-who { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.add-server-who button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; border-radius: 10px; text-align: left;
+  background: var(--panel-2); border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.add-server-who button strong { font-size: 13px; }
+.add-server-who button span { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.add-server-who button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.dlg-note { margin: 10px 0 0; font-size: 12px; line-height: 1.45; }
+.dlg-note code { font-size: 11.5px; }
+.dlg-step .dlg-input + .dlg-note { margin-top: -6px; }
+.dlg-error { margin: 12px 0 0; font-size: 13px; color: #f07a7e; line-height: 1.45; }
+.dlg-step .actions { justify-content: space-between; align-items: center; }
+.dlg-step .actions .primary { min-width: 96px; }
+
+/* add a friend: who you found */
+/* only there when there's something to show (no space held for it) */
+.new-chat-result { display: flex; flex-direction: column; justify-content: center; margin-top: -4px; }
+.new-chat-result:empty { display: none; }
+.new-chat-result:empty + .actions { margin-top: 0; }
+.new-chat-result .dlg-note, .new-chat-result .dlg-error { margin: 0 2px; }
+.new-chat-card {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px;
+  background: var(--panel-2); border: 1px solid rgba(255, 255, 255, 0.06);
+  animation: fx-slide-in var(--dur-slow) var(--ease-out) backwards;
+}
+.new-chat-card .avatar { width: 42px; height: 42px; border-radius: 12px; flex: none; }
+.new-chat-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.new-chat-who strong, .new-chat-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.new-chat-who span { font-size: 12px; }
+.new-chat-badge { flex: none; font-size: 11px; font-weight: 700; color: #3ec27f; background: rgba(62, 194, 127, 0.12); padding: 3px 8px; border-radius: 999px; }
+
+/* ------------------------------------------------- chat settings (the cog) */
+.room-settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 20px; }
+.room-settings-loading { padding: 24px 4px; text-align: center; }
+.room-settings-card { margin-bottom: 18px; padding: 16px; }
+.room-settings-card .avatar { width: 56px; height: 56px; border-radius: 14px; font-size: 22px; }
+.room-settings-card .profile-card-avatar, .room-settings-card .profile-card-avatar-edit { border-radius: 14px; }
+.room-settings-section { margin-bottom: 22px; }
+.room-settings-section h3 {
+  margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.room-settings-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.room-settings-section-head h3 { margin: 0; }
+.room-settings-add { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.room-settings-add .ri { width: 16px; height: 16px; }
+.room-settings-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+.room-settings-field .dlg-input { margin: 0; color: var(--text); font-size: 14px; }
+.room-settings-field textarea.dlg-input {
+  resize: none; font: inherit; font-size: 14px; line-height: 1.4; display: block;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; outline: none;
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur-slow) var(--ease-out);
+}
+.room-settings-field textarea.dlg-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.room-settings-head { padding-top: 16px; padding-bottom: 8px; }
+.room-settings-field .dlg-input:disabled { opacity: 0.7; cursor: default; }
+.room-settings-invite { display: flex; gap: 8px; margin-bottom: 10px; animation: fx-rise var(--dur) var(--ease-out) backwards; }
+.room-settings-invite .dlg-input { margin: 0; flex: 1; min-width: 0; }
+.room-settings-invite button { flex: none; }
+.room-settings-members { display: flex; flex-direction: column; gap: 4px; }
+.room-member {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2);
+}
+.room-member .avatar { width: 32px; height: 32px; border-radius: 10px; font-size: 13px; flex: none; }
+.room-member.invited { opacity: 0.65; }
+.room-member-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.room-member-who strong, .room-member-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-member-who strong { font-size: 13.5px; font-weight: 600; }
+.room-member-who span { font-size: 11.5px; }
+.room-member-tag {
+  flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  background: var(--panel); color: var(--muted);
+}
+.room-member-tag.admin { background: color-mix(in oklab, var(--accent) 25%, transparent); color: var(--accent-bright); }
+.room-settings-leave { width: 100%; justify-content: center; }
+
+/* Server settings → Delete server: what it does, then type the name to confirm */
+button.danger.solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.danger.solid:hover:not(:disabled) { box-shadow: 0 0 18px rgba(239, 107, 107, 0.45); }
+.delete-server {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px;
+  border: 1px solid rgba(239, 107, 107, 0.45); border-radius: 12px; background: rgba(239, 107, 107, 0.06);
+  animation: fx-rise 180ms var(--ease-out);
+}
+.delete-server h4 { margin: 0; font-size: 14px; color: var(--danger); }
+.delete-server p { margin: 0 0 4px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.delete-server-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+/* "This device isn't verified": a slim bar above the chat (RecoveryBanner.tsx) */
+.verify-bar {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 16px;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 22%, var(--panel)), var(--panel));
+  border-bottom: 1px solid var(--border);
+  /* comes in and goes out by unfolding/folding (RecoveryBanner.tsx) */
+}
+.verify-bar-icon {
+  flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+  background: color-mix(in oklab, var(--accent) 35%, transparent); color: #fff;
+}
+.verify-bar-icon .ri { width: 17px; height: 17px; }
+.verify-bar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.verify-bar-text strong { font-size: 13.5px; }
+.verify-bar-text span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.verify-bar-go { flex: none; padding: 6px 16px; }
+.verify-bar-close { flex: none; width: 30px; height: 30px; border: none; background: none; color: var(--muted); }
+.verify-bar-close:hover:not(:disabled) { color: var(--text); background: var(--panel-2); border: none; }
+/* the dialog: Add server's option rows; the key gets its own colour */
+.add-server-option-icon.verify-key { background: #e0a43a; }
+.verify-key-input { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.04em; }
+
+/* Appearance → Colour (theme.ts): quick swatches, then the colour and brightness sliders */
+.theme-field .settings-item-hint { margin-bottom: 10px; }
+.theme-reset { padding: 0; font-size: 12.5px; }
+.theme-reset:disabled { opacity: 0.4; }
+.theme-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.theme-swatch {
+  width: 26px; height: 26px; padding: 0; border-radius: 50%; border: none; background: var(--swatch); cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transition: transform var(--dur) var(--ease-back), box-shadow var(--dur) var(--ease-out);
+}
+.theme-swatch:hover:not(:disabled) { transform: scale(1.12); background: var(--swatch); border: none; }
+.theme-swatch.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+.theme-slider {
+  appearance: none; display: block; width: 100%; height: 10px; margin: 0; padding: 0; border: none; border-radius: 999px; cursor: pointer;
+}
+.theme-slider:focus { box-shadow: none; }
+/* darkest to lightest the backgrounds go */
+.theme-slider.brightness { background: linear-gradient(to right, oklch(0.09 0.008 var(--theme-h, 275)), oklch(0.33 0.012 var(--theme-h, 275))); }
+.theme-slider::-webkit-slider-thumb {
+  appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.25), 0 1px 4px rgba(0, 0, 0, 0.4); transition: transform var(--dur) var(--ease-back);
+}
+.theme-slider:active::-webkit-slider-thumb { transform: scale(1.15); }
+.theme-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent-glow); }
+.theme-field + .theme-field { margin-top: 8px; }
+
+/* Account: your name on the card. Hover shows it's editable (a soft pill and a pencil);
+   click turns it into a field in the same place. */
+.profile-card-name.editable {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -10px; padding: 4px 10px;
+  border: none; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 20px; font-weight: 700;
+  text-align: left; cursor: text; text-shadow: inherit;
+  transition: background var(--dur) var(--ease-out);
+}
+.profile-card-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-card-name.editable .ri {
+  flex: none; width: 16px; height: 16px; opacity: 0; transform: translateX(-4px);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
+}
+.profile-card-name.editable:hover:not(:disabled), .profile-card-name.editable:focus-visible {
+  background: rgba(255, 255, 255, 0.1); border: none;
+}
+.profile-card-name.editable:hover .ri, .profile-card-name.editable:focus-visible .ri { opacity: 0.85; transform: none; }
+.profile-card-name-input {
+  width: 100%; max-width: 320px; margin: -4px -10px; padding: 3px 9px; border-radius: 10px;
+  font-size: 20px; font-weight: 700; color: var(--text);
+  background: rgba(0, 0, 0, 0.35); border: 1px solid var(--accent);
+  animation: fx-rise var(--dur) var(--ease-out) backwards;
+}
+
+/* Voice & video: your camera preview (mirrored, like the call shows you) */
+.camera-preview {
+  display: block; width: 100%; max-width: 360px; aspect-ratio: 16 / 9; margin-top: 10px; object-fit: cover;
+  border-radius: 12px; background: #000; transform: scaleX(-1);
+  animation: fx-rise var(--dur) var(--ease-out) backwards;
+}
+/* Add people: people from your chats, one click to add */
+.room-settings-suggest { display: flex; flex-direction: column; gap: 2px; margin: -2px 0 12px; animation: fx-rise var(--dur) var(--ease-out) backwards; }
+.room-settings-suggest-head { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 0 2px 4px; }
+.room-member.suggest { border-radius: 10px; }
+.room-member.suggest:hover { background: var(--panel-2); }
+.room-settings-suggest-add {
+  flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border-radius: 8px; font-size: 13px;
+}
+.room-settings-suggest-add .icon { width: 15px; height: 15px; }
+.room-member.suggest:hover .room-settings-suggest-add:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ---------------------------------------- Security Key dialog (SecurityKeySetup.tsx) */
+.key-dlg-hero {
+  align-self: center; width: 56px; height: 56px; margin-bottom: 12px; border-radius: 16px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 20%, var(--panel)); color: var(--accent-bright);
+}
+.key-dlg-hero .ri { width: 28px; height: 28px; }
+.key-dlg-working { align-items: center; padding: 18px 0 8px; }
+.key-dlg-spinner {
+  width: 34px; height: 34px; margin-bottom: 16px; border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent-bright);
+  animation: key-spin 0.8s linear infinite;
+}
+.key-dlg-key {
+  padding: 14px 16px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 15px; line-height: 1.7;
+  letter-spacing: 0.04em; text-align: center; word-spacing: 0.3em; user-select: all;
+}
+.key-dlg-buttons { display: flex; gap: 8px; margin-top: 10px; }
+.key-dlg-buttons button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.key-dlg-buttons .ri, .key-dlg-open .ri { width: 16px; height: 16px; }
+.key-dlg-open { align-self: center; display: inline-flex; align-items: center; gap: 8px; }
+.key-dlg-saved { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 13.5px; cursor: pointer; }
+.key-dlg-saved input { width: 16px; height: 16px; accent-color: var(--accent); }
+.reduce-motion .key-dlg-spinner { animation-duration: 2.4s; }

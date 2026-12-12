@@ -1,0 +1,98 @@
+/* ---------------------------------------------------------------- calls */
+/* The header stays on top (name, buttons); during a call its own glow and
+   avatar hand over to the call stage underneath, which starts at exactly the
+   header's size and looks identical, so the swap can't be seen. */
+.room-header { z-index: 3; }
+.room-header.in-call { border-bottom-color: transparent; }
+.room-header.in-call > .room-bg, .room-header.in-call > .avatar { opacity: 0; }
+/* the name slides into the avatar's spot (avatar 36px + 12px gap) */
+.room-header .room-name { transition: transform 520ms var(--ease-out); }
+.room-header.call-shift .room-name { transform: translateX(-48px); }
+
+.call-stage {
+  position: absolute; top: 0; left: 0; right: 0; height: 50%; z-index: 2;
+  isolation: isolate; overflow: hidden; background: var(--bg);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+/* the same glow as the header */
+.call-stage > .room-bg img { transform: scale(1.4); filter: blur(22px) saturate(1.9) brightness(0.78); }
+.call-stage > .room-bg.solid { opacity: 0.7; }
+.call-stage > .room-bg::after { background: linear-gradient(90deg, rgba(10, 10, 16, 0.3), rgba(10, 10, 16, 0.5)); }
+
+.call-inner {
+  position: absolute; top: 0; left: 0; right: 0; height: var(--full, 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding-top: 56px; /* below the header row */
+}
+.call-people { display: flex; align-items: center; gap: 28px; }
+.call-face { position: relative; }
+.call-face .avatar {
+  width: 96px; height: 96px; border-radius: 27px; font-size: 36px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+/* ringing: their face darkens and a spinner turns over it */
+.call-dim { position: absolute; inset: 0; border-radius: 27px; background: rgba(8, 8, 12, 0.55); opacity: 0; }
+.call-spinner {
+  position: absolute; inset: 30px; border-radius: 50%; opacity: 0;
+  border: 3px solid rgba(255, 255, 255, 0.22); border-top-color: #fff;
+}
+.call-stage.ringing .call-dim { animation: call-fade-in 320ms var(--ease-out) 420ms both; }
+.call-stage.ringing .call-spinner {
+  animation: fx-spin 0.9s linear infinite, call-fade-in 320ms var(--ease-out) 480ms both;
+}
+/* you join beside them once they've arrived */
+.call-face.me { animation: call-me-in 460ms var(--ease-out) 380ms both; }
+.call-status {
+  margin: 4px 0 0; font-size: 15px; font-weight: 600; color: #fff;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+  animation: call-rise 400ms var(--ease-out) 520ms both;
+}
+.call-hangup {
+  width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  background: #e5484d; border: none; color: #fff;
+  box-shadow: 0 6px 18px rgba(229, 72, 77, 0.35);
+  transition: background-color var(--dur) var(--ease-out);
+  animation: call-rise 400ms var(--ease-out) 600ms both;
+}
+.call-hangup:hover:not(:disabled) { background: #cf3b40; border: none; }
+.call-hangup .ri { transform: rotate(135deg); }
+
+/* incoming: decline (red) and answer (green, gently pulsing) side by side */
+.call-answer-row { display: flex; gap: 28px; }
+.call-answer {
+  width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  background: #30a46c; border: none; color: #fff;
+  box-shadow: 0 6px 18px rgba(48, 164, 108, 0.4);
+  animation: call-rise 400ms var(--ease-out) 600ms both, call-answer-pulse 1.6s ease-in-out 1s infinite;
+}
+.call-answer:hover:not(:disabled) { background: #2b9a63; border: none; }
+
+/* the header's call button while others are in a call here: tap to join */
+.icon.glass.call-live { color: #fff; background: #30a46c; border-color: #30a46c; animation: call-answer-pulse 1.6s ease-in-out infinite; }
+
+/* someone calling from a chat that isn't open */
+.call-toast {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 86%, transparent); border: 1px solid var(--border); backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  animation: typing-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.call-toast-text { font-weight: 600; white-space: nowrap; }
+.call-toast { padding-left: 8px; }
+/* the caller's avatar, round to sit in the pill */
+.call-toast .face { display: grid; flex: none; }
+.call-toast .avatar { width: 30px; height: 30px; border-radius: 50%; font-size: 13px; }
+.call-toast button { border: none; border-radius: 999px; padding: 6px 14px; font-weight: 600; color: #fff; }
+.call-toast-decline { background: #e5484d; }
+.call-toast-answer { background: #30a46c; }
+
+/* closing: the extras fade quickly while the face flies back */
+.call-stage.closing .call-face.me,
+.call-stage.closing .call-status,
+.call-stage.closing .call-hangup,
+.call-stage.closing .call-answer-row,
+.call-stage.closing .call-dim,
+.call-stage.closing .call-spinner { animation: call-fade-out 160ms ease-in forwards; }
+.reduce-motion .call-stage * { animation-delay: 0s !important; }

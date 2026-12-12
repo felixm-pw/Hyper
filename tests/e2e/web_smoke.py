@@ -1,0 +1,194 @@
+"""Run against npm run preview:web after npm run build:web."""
+import os
+import shutil
+from urllib.parse import urlparse
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+# Run VERIFY_STATUS=1 with dev:web to simulate delayed SDK events on a real client.
+verify_status = bool(os.getenv("VERIFY_STATUS"))
+host = "http://localhost:1421/" if verify_status else "http://localhost:4173/"
+me = "@alice:example.test"
+rid = "!room:example.test"
+encrypted=bool(os.getenv("ENCRYPTED"))
+sent = []
+avatars = bool(os.getenv("AVATARS"))
+peer = "@bob:example.test"
+downloads = []
+def event(kind, content, state=None):
+    result = dict(type=kind, event_id="$"+kind, sender=me, origin_server_ts=1700000000000, content=content)
+    if state is not None:
+        result["state_key"] = state
+    return result
+
+def matrix(route):
+    req = route.request
+    path = urlparse(req.url).path
+    data = {}
+    status = 200
+    if avatars and "/media/download/" in path:
+        assert req.headers.get("authorization") == "Bearer fake-secret"
+        downloads.append(path.split("/")[-1])
+        return route.fulfill(body=Path("app-icon.png").read_bytes(),content_type="image/png",
+                             headers={"Access-Control-Allow-Origin":"*"})
+    if path.endswith("/login"):
+        data = dict(user_id=me, access_token="fake-secret", device_id="TEST")
+    elif path.endswith("/versions"):
+        data = {"versions":["v1.11","v1.12"]}
+    elif path.endswith("/voip/turnServer"):
+        data={"uris":[],"ttl":3600}
+    elif path.endswith("/sync"):
+        if "since=" in req.url:
+            return route.abort()
+        state = [event("m.room.create",{"creator":me},""),event("m.room.member",{"membership":"join"},me),
+                 event("m.room.name",{"name":"Test chat"},"")]
+        if encrypted:
+            state.append(event("m.room.encryption",{"algorithm":"m.megolm.v1.aes-sha2"},""))
+        message = event("m.room.message",{"msgtype":"m.text","body":"Hello from Matrix","format":"org.matrix.custom.html","formatted_body":"<b>untrusted</b>"})
+        data = {"next_batch":"one","rooms":{"join":{rid:{"state":{"events":state},"timeline":{"events":[message],"limited":False}}}}}
+        if avatars:
+            state[1]["content"]["avatar_url"] = "mxc://example.test/alice"
+            state.append(dict(event("m.room.member", {"membership":"join","avatar_url":"mxc://example.test/bob"},peer),
+                              sender=peer,event_id="$bob"))
+            data["account_data"] = {"events":[{"type":"m.direct","content":{peer:[rid]}}]}
+    elif "/send/m.room." in path:
+        assert ("/send/m.room.encrypted/" in path)==encrypted
+        sent.append(req.post_data_json)
+        data = {"event_id":"$sent"}
+    elif "/members" in path:
+        data = {"chunk":[event("m.room.member",{"membership":"join"},me)]}
+    elif "/keys/claim" in path:
+        data = {"one_time_keys":{}}
+    elif "/keys/upload" in path:
+        data = {"one_time_key_counts":{"signed_curve25519":50}}
+    elif "/keys/query" in path:
+        data = {"device_keys":{}}
+    elif "/profile/" in path:
+        data = {"displayname":"Alice"}
+    elif "/messages" in path:
+        data = {"chunk":[]}
+    elif path.endswith("/filter"):
+        data = {"filter_id":"1"}
+    elif "/pushrules" in path:
+        data = {"global":{"override":[],"room":[],"sender":[],"content":[],"underride":[]}}
+    elif "/read_markers" not in path and "/receipt/" not in path and "/typing/" not in path:
+        status = 404
+        data = {"errcode":"M_NOT_FOUND","error":"Not found"}
+    route.fulfill(status=status,json=data,headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"*"})
+with sync_playwright() as pw:
+    browser = pw.firefox.launch() if os.getenv("FIREFOX") else pw.chromium.launch(executable_path=shutil.which("chromium"))
+    context = browser.new_context(service_workers="block")
+    context.route("https://**/*",matrix)
+    csp = Path("dist-web/_headers").read_text().split("Content-Security-Policy: ")[1].splitlines()[0]
+    def headers(route):
+        response=route.fetch()
+        route.fulfill(response=response,headers={**response.headers,"content-security-policy":csp})
+    if not verify_status:
+        context.route(host,headers)
+    page = context.new_page()
+    page.set_default_timeout(20000)
+    failures=[]
+    page.on("pageerror",lambda e: failures.append(str(e)))
+    page.on("console",lambda m: failures.append(m.text[:180]) if "Content Security Policy" in m.text else None)
+    page.goto(host)
+    page.locator(".login-card input").first.fill("example.test")
+    page.locator('form input').first.fill("alice")
+    page.locator('[type=password]').fill("fake-password")
+    page.locator('[type=submit]').click()
+    try:
+        page.get_by_text("Test chat",exact=True).first.click()
+        page.get_by_text("Hello from Matrix",exact=True).first.wait_for()
+        assert page.get_by_text("untrusted").count()==0
+        if avatars:
+            toggle = page.locator("[data-room-settings-toggle]").first
+            toggle.click()
+            page.wait_for_function("""() => {
+                const members = [...document.querySelectorAll('.room-member .avatar img')];
+                const card = document.querySelector('.room-settings-card .avatar img');
+                return members.length === 2 && members.every(img => img.naturalWidth > 0)
+                    && card?.naturalWidth > 0 && members.some(img => img.src === card.src)
+                    && members[0].src !== members[1].src;
+            }""")
+            assert sorted(downloads) == ["alice", "bob"], downloads
+            toggle.click()
+            print("DM card and both member avatars loaded with one authenticated fetch each")
+        box=page.locator("textarea").first
+        box.fill("hello back")
+        with page.expect_request("**/send/m.room.*/**"):
+            box.press("Enter")
+        page.wait_for_timeout(250)
+        if encrypted:
+            assert sent and sent[0]["ciphertext"] and "hello back" not in str(sent)
+        else:
+            assert sent and sent[0]["body"]=="hello back"
+        box.fill("draft stays local")
+        page.wait_for_timeout(600)
+        assert "fake-secret" not in page.evaluate("JSON.stringify(localStorage)")
+        page.reload()
+        page.get_by_text("Test chat",exact=True).first.wait_for()
+        page.get_by_text("Test chat",exact=True).first.click()
+        page.wait_for_function("document.querySelector('textarea')?.value==='draft stays local'")
+        other = context.new_page()
+        other.goto(host)
+        other.get_by_text("Hyper is open in another tab",exact=False).first.wait_for()
+        other.close()
+        page.locator('[title="Settings"]').first.click()
+        if verify_status:
+            page.get_by_text("Security", exact=True).first.click()
+            page.evaluate("""async () => {
+                // Vite may append a hot-reload timestamp. Use the running module instance.
+                window.webModule = name => import(performance.getEntriesByType("resource")
+                    .find(entry => new URL(entry.name).pathname === "/src/platform/web/"+name+".ts").name);
+                const {client} = await window.webModule("session");
+                const c = client(), crypto = c.getCrypto();
+                crypto.isSecretStorageReady = async () => false;
+                c.secretStorage.getDefaultKeyId = async () => "existing-key";
+                crypto.getKeyBackupInfo = async () => null;
+                c.emit("crypto.keyBackupStatus", false);
+            }""")
+            page.get_by_text("No message backup", exact=True).wait_for()
+            assert not page.get_by_text("Set up Security Key", exact=True).count()
+            page.evaluate("""async () => {
+                const {client} = await window.webModule("session");
+                const c = client(), crypto = c.getCrypto();
+                crypto.getKeyBackupInfo = async () => ({version: "1"});
+                crypto.isKeyBackupTrusted = async () => ({matchesDecryptionKey:false});
+                crypto.getDeviceVerificationStatus = async () => ({crossSigningVerified:false});
+                c.emit("crypto.keyBackupStatus", true);
+            }""")
+            banner = page.get_by_text("This device isn't verified", exact=True)
+            banner.wait_for()
+            page.get_by_text("Not verified", exact=True).wait_for()
+            page.evaluate("""async () => {
+                const {client} = await window.webModule("session");
+                const c = client();
+                c.getCrypto().getDeviceVerificationStatus = async () => ({crossSigningVerified:true});
+                const {watch} = await window.webModule("security");
+                watch({otherUserId:c.getUserId(), initiatedByMe:true, phase:6, on(){}});
+            }""")
+            banner.wait_for(state="detached")
+            page.get_by_text("Verified", exact=True).first.wait_for()
+            page.get_by_text("Unlock backup", exact=True).wait_for()
+            page.evaluate("""async () => {
+                const {client} = await window.webModule("session");
+                const c = client();
+                c.getCrypto().isKeyBackupTrusted = async () => ({matchesDecryptionKey:true});
+                c.emit("crypto.keyBackupDecryptionKeyCached", "1");
+            }""")
+            page.get_by_text("Unlock backup", exact=True).wait_for(state="detached")
+            page.get_by_text("On", exact=True).first.wait_for()
+            print("Verification followed by delayed backup key passed")
+            page.get_by_text("Account", exact=True).first.click()
+        page.get_by_text("Sign out",exact=True).first.click()
+        page.locator("button.danger").filter(has_text="Sign out").first.click()
+        page.wait_for_selector(".login-card")
+        page.reload()
+        page.wait_for_selector(".login-card")
+        page.wait_for_timeout(300)
+        assert not failures,failures
+        print("Browser login, WASM, sync, message, draft, session restore, tab lock, logout passed", "encrypted" if encrypted else "plain")
+    except Exception:
+        print(page.locator("body").inner_text()[:270], failures[:2])
+        raise
+    finally:
+        browser.close()

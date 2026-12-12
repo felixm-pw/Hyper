@@ -1,0 +1,105 @@
+/* ------------------------------------------------------------- timeline */
+
+.timeline { flex: 1; overflow-y: auto; padding: 12px 20px; overflow-anchor: none; }
+/* Scrollbar: hidden while pinned to the newest message, shown when the
+   pointer reaches the right edge or once you scroll up into history. Only
+   the colour changes, so the content never shifts sideways. */
+.timeline { scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+.timeline.at-bottom:not(.edge) { scrollbar-color: transparent transparent; }
+/* short chats sit at the bottom, so loading older messages above never pushes them down */
+.timeline { display: flex; flex-direction: column; }
+.timeline-content { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+/* sizes inside messages can follow the chat width (cqw) without the message
+   box sizing itself from a picture's full resolution */
+.timeline-content { container-type: inline-size; }
+.older { align-self: center; margin-bottom: 8px; }
+p.older { margin: 4px 0 12px; font-size: 12.5px; }
+.msg { max-width: 75%; align-self: flex-start; transform-origin: left bottom; }
+.msg.own { align-self: flex-end; transform-origin: right bottom; }
+.msg .meta { display: flex; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.msg.own .meta { justify-content: flex-end; }
+.msg .sender { font-weight: 600; }
+.msg .body { background: var(--panel-2); border-radius: 12px; padding: 8px 12px; overflow-wrap: anywhere; }
+/* a bubble hugs its text, not the name and time above it */
+.msg .body { width: fit-content; max-width: 100%; box-sizing: border-box; }
+.msg.own .body { margin-left: auto; }
+.msg.editing .body { width: auto; }
+.msg.own .body { background: color-mix(in oklab, var(--accent) 38%, var(--bg)); }
+/* runs of messages from one person in the same minute: tucked together,
+   with tighter corners where the bubbles meet */
+.msg.grouped { margin-top: -7px; }
+.msg.grouped .body { border-top-left-radius: 4px; }
+.msg.followed .body { border-bottom-left-radius: 4px; }
+.msg.own.grouped .body { border-top-left-radius: 12px; border-top-right-radius: 4px; }
+.msg.own.followed .body { border-bottom-left-radius: 12px; border-bottom-right-radius: 4px; }
+.msg.notice .body { color: var(--muted); }
+.msg .text { white-space: pre-wrap; }
+.msg .body a { color: var(--accent-bright); }
+.msg .body p { margin: 0; }
+.msg .body blockquote { margin: 4px 0; padding-left: 8px; border-left: 3px solid var(--border); color: var(--muted); }
+.msg .body pre { background: var(--bg); padding: 8px; border-radius: 6px; overflow-x: auto; }
+.msg .body img[data-mx-emoticon] {
+  height: 1.75em; width: auto; vertical-align: middle;
+  transition: transform var(--dur) var(--ease-back);
+}
+.msg .body img[data-mx-emoticon]:hover { transform: scale(1.6); }
+.attachment.zoomable { cursor: zoom-in; }
+.attachment { display: block; max-width: 360px; max-height: 360px; border-radius: 8px; }
+audio { height: 36px; }
+/* locked message: gently pulses until its key arrives and it re-renders */
+.msg.utd .body { color: var(--muted); font-style: italic; animation: fx-locked 2.4s ease-in-out infinite; }
+.msg.sticker .body { background: none; padding: 0; }
+/* pictures and videos: no bubble, just the picture with a thin outline */
+.msg.media .body { background: none; padding: 0; }
+/* text sent with a picture: its own bubble, tucked right under it */
+.msg.media .body.caption { background: var(--panel-2); padding: 8px 12px; margin-top: 4px; border-top-left-radius: 4px; }
+.msg.own.media .body.caption { background: color-mix(in oklab, var(--accent) 38%, var(--bg)); border-top-left-radius: 12px; border-top-right-radius: 4px; }
+.msg.media .attachment[style] { object-fit: cover; background: rgba(255, 255, 255, 0.04); }
+.msg.media .attachment { max-width: min(360px, 70cqw); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); }
+
+/* videos: a tile with the first frame, opened in the lightbox */
+.video-tile {
+  position: relative; overflow: hidden; padding: 0; cursor: zoom-in;
+  width: min(320px, 70cqw); aspect-ratio: 16 / 10; max-height: none;
+  background: rgba(255, 255, 255, 0.04);
+  transition: box-shadow var(--dur) var(--ease-out);
+}
+.msg.media .video-tile:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.12); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28); }
+.video-tile video {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+  opacity: 0; transition: opacity 400ms var(--ease-out); pointer-events: none;
+}
+.video-tile.ready video { opacity: 1; }
+.video-play {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 1;
+  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(10, 10, 16, 0.5); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff;
+  backdrop-filter: blur(6px); font-size: 20px;
+  transition: background var(--dur) var(--ease-out);
+}
+.video-play.small { width: 34px; height: 34px; font-size: 15px; z-index: 2; }
+.video-tile:hover .video-play, .media-tile.video:hover .video-play { background: rgba(10, 10, 16, 0.68); }
+.video-length {
+  position: absolute; right: 8px; bottom: 8px; z-index: 1; padding: 2px 7px; border-radius: 6px;
+  background: rgba(10, 10, 16, 0.6); color: #fff; font-size: 11.5px; font-variant-numeric: tabular-nums;
+  opacity: 0; transition: opacity 400ms var(--ease-out);
+}
+.video-length.shown { opacity: 1; }
+/* a message that's only emoji: big, no bubble, a soft shadow underneath */
+.msg.jumbo .body {
+  background: none; padding: 2px 0; line-height: 1.1;
+  font-size: calc(var(--jumbo) * 0.82);
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+}
+.msg.jumbo .body img[data-mx-emoticon] { height: var(--jumbo); vertical-align: bottom; }
+.msg.jumbo .body img[data-mx-emoticon]:hover { transform: none; } /* already big: no grow on hover */
+.msg.jumbo .body p { display: inline; }
+/* spaces scale with the emoji; keep the gaps between them small */
+.msg.jumbo .body .text { white-space: normal; word-spacing: -0.18em; }
+.sticker-img { display: block; max-width: 160px; max-height: 160px; }
+
+/* Preserve the measured border box while the browser skips distant history. */
+.timeline-content > .msg.distant:not(.editing, :focus-within, .flash) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--row-width) auto var(--row-height);
+}

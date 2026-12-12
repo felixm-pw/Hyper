@@ -1,0 +1,22 @@
+/* The DM list with nothing in it (RoomList.tsx EmptyChats) */
+.empty-chats { display: flex; flex-direction: column; gap: 10px; padding: 8px; animation: fx-rise var(--dur) var(--ease-out) backwards; }
+.empty-chats button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer;
+  transition: background var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
+}
+.empty-chats button .ri { width: 18px; height: 18px; }
+.empty-chats button:active { transform: scale(0.98); }
+.empty-chats-start {
+  flex-direction: column; padding: 22px 12px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent-bright);
+}
+.empty-chats-start .ri { width: 26px; height: 26px; }
+.empty-chats-start:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: #fff; }
+.empty-chats-or {
+  display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+}
+.empty-chats-or::before, .empty-chats-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.empty-chats-unhide { padding: 10px 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); }
+.empty-chats-unhide:hover { background: color-mix(in srgb, var(--accent) 14%, var(--panel-2)); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }

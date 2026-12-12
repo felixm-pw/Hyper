@@ -1,0 +1,13 @@
+/* Developer tools → Show login screen: over the whole app, with a way back */
+.login-preview { position: fixed; inset: 0; z-index: 500; animation: fx-fade 200ms var(--ease-out); }
+.login-preview .login-screen { height: 100%; }
+.login-preview-exit {
+  position: absolute; top: 14px; left: 14px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45); border-color: rgba(255, 255, 255, 0.18); color: #fff; font-size: 12.5px;
+  backdrop-filter: blur(8px);
+}
+.login-preview-exit kbd {
+  font: inherit; font-size: 11px; padding: 0 5px; border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.8);
+}

@@ -1,0 +1,174 @@
+/* ------------------------------------------------ servers (Servers.tsx) */
+/* The rail: DMs, then one icon per server. Icons are round, and turn into a
+   rounded square when hovered or open; the pill on the left edge says
+   unread (dot), hovered (taller) or open (tallest). */
+
+.server-rail {
+  position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 12px 0; background: var(--bg); border-right: 1px solid var(--border); min-height: 0;
+}
+.rail-servers {
+  flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  overflow-y: auto; scrollbar-width: none; padding-bottom: 8px;
+}
+.rail-sep { flex: none; width: 32px; height: 2px; border-radius: 1px; background: var(--border); }
+.rail-empty { margin: 4px 0 0; font-size: 10.5px; color: var(--muted); text-align: center; line-height: 1.3; padding: 0 6px; }
+
+.rail-item {
+  position: relative; flex: none; width: 100%; display: flex; justify-content: center;
+  animation: fx-rise var(--dur-slow) var(--ease-out) backwards;
+}
+.rail-button {
+  width: 48px; height: 48px; padding: 0; border: none; background: none; border-radius: 24px; overflow: hidden;
+  transition: border-radius var(--dur) var(--ease-out), transform var(--dur) var(--ease-back);
+}
+.rail-button:hover:not(:disabled), .rail-item.active .rail-button { border-radius: 16px; background: none; }
+.rail-button:active { transform: scale(0.94); }
+.rail-button:focus { outline: none; }
+.rail-button:focus-visible { box-shadow: 0 0 0 2px var(--accent-bright); }
+
+.rail-icon {
+  width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden;
+  background: color-mix(in oklab, var(--c, var(--accent)) 55%, var(--panel-2));
+  color: #fff; font-weight: 700; font-size: 15px; letter-spacing: 0.02em;
+  transition: background var(--dur) var(--ease-out);
+}
+.rail-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rail-icon.dm { background: var(--panel-2); color: var(--muted); }
+.rail-icon.dm .ri { width: 24px; height: 24px; }
+.rail-item:hover .rail-icon.dm, .rail-item.active .rail-icon.dm { background: var(--accent); color: #fff; }
+.rail-initials { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+/* pinned at the foot: add a server, add a friend (green on hover) */
+.rail-pinned { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* the + and new-chat buttons at the foot of the rail: your accent (theme.ts) */
+.rail-icon.action { background: var(--panel-2); color: var(--accent-bright); }
+.rail-icon.action .ri { width: 22px; height: 22px; }
+.rail-item:hover .rail-icon.action { background: var(--accent); color: var(--accent-text); }
+
+.rail-pill {
+  position: absolute; left: 0; top: 50%; width: 4px; height: 0; margin-top: 0;
+  border-radius: 0 4px 4px 0; background: var(--text); opacity: 0;
+  transition: height var(--dur) var(--ease-out), margin-top var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out);
+}
+.rail-item.unread .rail-pill { opacity: 1; height: 8px; margin-top: -4px; }
+.rail-item:hover .rail-pill { opacity: 1; height: 20px; margin-top: -10px; }
+.rail-item.active .rail-pill { opacity: 1; height: 40px; margin-top: -20px; }
+
+.rail-badge {
+  position: absolute; right: 8px; bottom: -2px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700;
+  display: grid; place-items: center; border: 3px solid var(--bg); box-sizing: content-box; pointer-events: none;
+}
+
+/* The channel list, in the sidebar in place of the contacts. */
+.channel-list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.server-head {
+  height: var(--head-h); box-sizing: border-box; display: flex; align-items: center; gap: 8px;
+  position: relative; isolation: isolate; overflow: clip; flex: none; padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, color-mix(in oklab, var(--c) 35%, transparent), transparent 70%);
+}
+.server-head-bg {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover;
+  transform: scale(1.5); filter: blur(18px) saturate(1.6) brightness(0.5);
+}
+.server-head-settings { flex: none; }
+.server-head-name {
+  flex: 1; min-width: 0;
+  display: block; font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+.channel-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 8px 12px; }
+.channel-cat + .channel-cat { margin-top: 14px; }
+.channel-cat-name {
+  margin: 0 8px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.channel {
+  position: relative; width: 100%; display: flex; align-items: center; gap: 6px; text-align: left;
+  padding: 6px 8px; margin: 1px 0; border-radius: 8px; border: none; background: none; color: var(--muted);
+  animation: fx-slide-in var(--dur-slow) var(--ease-out) backwards;
+}
+.channel:hover:not(:disabled) { background: var(--panel-2); color: var(--text); border: none; }
+.channel:focus { outline: none; }
+.channel:focus-visible { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4); }
+.channel.active { background: color-mix(in oklab, var(--accent) 22%, var(--panel-2)); color: var(--text); }
+.channel.unread { color: var(--text); font-weight: 600; }
+.channel.unread::before {
+  content: ""; position: absolute; left: -8px; top: 50%; width: 4px; height: 8px; margin-top: -4px;
+  border-radius: 0 4px 4px 0; background: var(--text);
+}
+.channel.unjoined { opacity: 0.6; }
+.channel.unjoined:hover { opacity: 1; }
+.channel.live .channel-icon { color: #57d68d; }
+.channel-icon { flex: none; display: grid; opacity: 0.8; }
+.channel-icon .ri { width: 18px; height: 18px; }
+.channel-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel-join {
+  flex: none; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
+  background: var(--panel-2); color: var(--accent-bright); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out);
+}
+.channel:hover .channel-join, .channel:focus-visible .channel-join { opacity: 1; }
+.channel-badge {
+  flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center;
+}
+
+.voice-people { list-style: none; margin: 0 0 4px; padding: 0 0 0 30px; }
+.voice-person {
+  display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; font-size: 13px; color: var(--muted);
+  animation: fx-slide-in var(--dur) var(--ease-out) backwards;
+}
+.voice-person:hover { background: var(--panel-2); color: var(--text); }
+.voice-face {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: color-mix(in oklab, var(--face) 70%, black); color: #fff; font-size: 11px; font-weight: 700;
+}
+.voice-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* talking: a green ring (a thin gap keeps it off the picture) */
+.voice-face { box-shadow: 0 0 0 0 transparent; transition: box-shadow 220ms var(--ease-out); }
+.voice-face.speaking { box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3.5px #3ec27f; transition-duration: 80ms; }
+.voice-person-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-person-state { flex: none; margin-left: auto; color: #f2555a; display: grid; place-items: center; }
+.voice-person-state .ri { font-size: 14px; }
+
+.reduce-motion .rail-item, .reduce-motion .channel, .reduce-motion .voice-person { animation: none; }
+
+/* ---- voice bar: you're in a voice channel (bottom of the sidebar) ---- */
+.voice-status {
+  /* where you are on one line, the controls in a row under it */
+  flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px;
+  border-top: 1px solid var(--border); background: var(--panel); position: relative; z-index: 4;
+  animation: voice-status-in 260ms var(--ease-out) both;
+}
+.voice-status-where {
+  min-width: 0; display: flex; align-items: baseline; gap: 6px;
+  padding: 2px 4px; border: none; background: none; text-align: left; border-radius: 6px;
+}
+.voice-status-where:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); border: none; }
+.voice-status-state { flex: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; font-weight: 700; color: #3ec27f; }
+.voice-status.connecting .voice-status-state { color: #e0a33a; }
+/* server › channel: the server gives way first when it's tight */
+.voice-status-name { flex: 1 1 auto; display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.voice-status-name > span { overflow: hidden; text-overflow: ellipsis; }
+.voice-status-server { flex: 0 1 auto; min-width: 24px; }
+.voice-status-channel { flex: 0 0 auto; max-width: 70%; }
+.voice-status-name .ri { flex: none; width: 14px; height: 14px; opacity: 0.8; align-self: center; }
+.voice-status-leave { flex: 1 1 0; min-width: 0; height: 32px; color: var(--muted); }
+.voice-status-leave:hover:not(:disabled) { color: #fff; background: #e5484d; border-color: #e5484d; }
+.voice-status-leave .ri { transform: rotate(135deg); }
+.voice-status-controls { flex: none; display: flex; gap: 6px; }
+.voice-status-toggle { flex: 1 1 0; min-width: 0; height: 32px; color: var(--muted); position: relative; }
+.voice-status-toggle:hover:not(:disabled) { color: var(--text); }
+.voice-status-toggle.on { color: #f2555a; }
+.voice-status-toggle.on:hover:not(:disabled) { color: #ff6b70; }
+/* no "headphones off" icon: draw the slash */
+.voice-status-toggle.deafen::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 0; border-radius: 1px;
+  background: currentColor; box-shadow: 0 0 0 1.5px var(--panel);
+  transform: translate(-50%, -50%) rotate(-45deg); transition: height 160ms var(--ease-out);
+}
+.voice-status-toggle.deafen.on::after { height: 22px; }
+.voice-status-where:disabled { opacity: 1; cursor: default; }
+.voice-status.leaving { overflow: hidden; }
