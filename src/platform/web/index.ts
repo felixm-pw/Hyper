@@ -4,6 +4,7 @@ import {
   ClientEvent,
   RoomEvent,
   RoomMemberEvent,
+  RoomStateEvent,
   MatrixEventEvent,
   NotificationCountType,
   type MatrixClient,
@@ -83,6 +84,10 @@ function bind(c: MatrixClient) {
   });
   c.on(CryptoEvent.DevicesUpdated, (ids) => {
     if (ids.includes(c.getSafeUserId())) refreshRecovery();
+  });
+  c.on(RoomStateEvent.Members, (event) => {
+    update();
+    render(event);
   });
   c.on(RoomEvent.Receipt, render);
   c.on(RoomEvent.Timeline, render);

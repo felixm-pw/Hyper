@@ -74,7 +74,7 @@ export function createReadReceipts({ current, rooms, items, readersEpoch, visibl
     api
       .roomPeople(roomId, missing)
       .then((list) => {
-        if (readersRoom !== roomId) return;
+        if (readersRoom !== roomId || readersAsked !== epoch) return;
         for (const p of list) setReaders(p.userId, p);
       })
       .catch((e) => console.warn("read receipt faces:", e));

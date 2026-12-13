@@ -1,7 +1,7 @@
 import { EventType, NotificationCountType, Preset, RoomType, type Room } from "matrix-js-sdk";
 import type { ClientApi } from "../contracts";
 import { client } from "./session";
-import { download, upload } from "./media";
+import { cachedAvatar, loadAvatar, download, upload } from "./media";
 import { room } from "./timeline";
 
 export const joined = () =>
@@ -28,20 +28,9 @@ let updateAvatars = () => {};
 export function onAvatar(update: () => void) {
   updateAvatars = update;
 }
-const avatars = new Map<string, string | null>();
 function avatar(r: Room) {
   const uri = state(r, EventType.RoomAvatar)?.url ?? r.getAvatarFallbackMember()?.getMxcAvatarUrl();
-  if (typeof uri !== "string") return null;
-  if (!avatars.has(uri)) {
-    avatars.set(uri, null);
-    void download(uri)?.then((url) => {
-      if (url) {
-        avatars.set(uri, url);
-        updateAvatars();
-      }
-    });
-  }
-  return avatars.get(uri);
+  return cachedAvatar(uri, updateAvatars);
 }
 const counts = (r: Room) => ({
   unread: r.getUnreadNotificationCount(),
@@ -220,7 +209,7 @@ export const rooms = {
         .map((m) => ({
           userId: m.userId,
           name: m.name,
-          loadAvatar: async () => download(m.getMxcAvatarUrl()),
+          loadAvatar: async () => loadAvatar(m.getMxcAvatarUrl()),
           role:
             m.powerLevel >= 100 ? ("admin" as const) : m.powerLevel >= 50 ? ("mod" as const) : ("" as const),
           invited: m.membership === "invite",
@@ -236,7 +225,7 @@ export const rooms = {
     return Promise.all(
       users.map(async (userId) => {
         const m = r.getMember(userId);
-        return { userId, name: m?.name, avatar: await download(m?.getMxcAvatarUrl()) };
+        return { userId, name: m?.name, avatar: await loadAvatar(m?.getMxcAvatarUrl()) };
       }),
     );
   },

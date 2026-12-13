@@ -15,6 +15,7 @@ sent = []
 avatars = bool(os.getenv("AVATARS"))
 peer = "@bob:example.test"
 downloads = []
+pending_sync = []
 def event(kind, content, state=None):
     result = dict(type=kind, event_id="$"+kind, sender=me, origin_server_ts=1700000000000, content=content)
     if state is not None:
@@ -29,6 +30,9 @@ def matrix(route):
     if avatars and "/media/download/" in path:
         assert req.headers.get("authorization") == "Bearer fake-secret"
         downloads.append(path.split("/")[-1])
+        if downloads[-1] == "updated" and downloads.count("updated") == 1:
+            return route.fulfill(status=404, json={"errcode":"M_NOT_FOUND"},
+                                 headers={"Access-Control-Allow-Origin":"*"})
         return route.fulfill(body=Path("app-icon.png").read_bytes(),content_type="image/png",
                              headers={"Access-Control-Allow-Origin":"*"})
     if path.endswith("/login"):
@@ -39,6 +43,9 @@ def matrix(route):
         data={"uris":[],"ttl":3600}
     elif path.endswith("/sync"):
         if "since=" in req.url:
+            if avatars and "since=one" in req.url and not pending_sync:
+                pending_sync.append(route)
+                return
             return route.abort()
         state = [event("m.room.create",{"creator":me},""),event("m.room.member",{"membership":"join"},me),
                  event("m.room.name",{"name":"Test chat"},"")]
@@ -46,6 +53,10 @@ def matrix(route):
             state.append(event("m.room.encryption",{"algorithm":"m.megolm.v1.aes-sha2"},""))
         message = event("m.room.message",{"msgtype":"m.text","body":"Hello from Matrix","format":"org.matrix.custom.html","formatted_body":"<b>untrusted</b>"})
         data = {"next_batch":"one","rooms":{"join":{rid:{"state":{"events":state},"timeline":{"events":[message],"limited":False}}}}}
+        if encrypted:
+            removed = dict(event("m.room.encrypted", {}), event_id="$removed", sender=peer,
+                           unsigned={"redacted_because": event("m.room.redaction", {})})
+            data["rooms"]["join"][rid]["timeline"]["events"].insert(0, removed)
         if avatars:
             state[1]["content"]["avatar_url"] = "mxc://example.test/alice"
             state.append(dict(event("m.room.member", {"membership":"join","avatar_url":"mxc://example.test/bob"},peer),
@@ -99,6 +110,9 @@ with sync_playwright() as pw:
         page.get_by_text("Test chat",exact=True).first.click()
         page.get_by_text("Hello from Matrix",exact=True).first.wait_for()
         assert page.get_by_text("untrusted").count()==0
+        deleted = page.locator(".msg.deleted").get_by_text("Message deleted",exact=True)
+        if encrypted:
+            deleted.first.wait_for(timeout=8000)
         if avatars:
             toggle = page.locator("[data-room-settings-toggle]").first
             toggle.click()
@@ -111,7 +125,23 @@ with sync_playwright() as pw:
             }""")
             assert sorted(downloads) == ["alice", "bob"], downloads
             toggle.click()
-            print("DM card and both member avatars loaded with one authenticated fetch each")
+            header = page.locator(".room-header .avatar img").first
+            original = header.get_attribute("src")
+            assert pending_sync
+            member = dict(event("m.room.member", {"membership":"join","avatar_url":"mxc://example.test/updated"},peer),
+                          sender=peer,event_id="$newAvatar")
+            deletion = dict(event("m.room.redaction", {"redacts":"$m.room.message"}), redacts="$m.room.message")
+            pending_sync[0].fulfill(json={"next_batch":"two","rooms":{"join":{rid:{
+                "timeline":{"events":[member,deletion],"limited":False}}}}},
+                headers={"Access-Control-Allow-Origin":"*"})
+            deleted.nth(1 if encrypted else 0).wait_for(timeout=8000)
+            assert not page.get_by_text("Hello from Matrix",exact=True).count()
+            page.wait_for_function("""old => {
+                const img = document.querySelector('.room-header .avatar img');
+                return img?.naturalWidth > 0 && img.src !== old;
+            }""",arg=original,timeout=8000)
+            assert downloads.count("updated") == 2, downloads
+            print("Live redaction and changed avatar after transient 404 passed")
         box=page.locator("textarea").first
         box.fill("hello back")
         with page.expect_request("**/send/m.room.*/**"):

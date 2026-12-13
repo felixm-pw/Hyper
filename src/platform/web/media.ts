@@ -9,10 +9,12 @@ export function clearMedia() {
       if (url) URL.revokeObjectURL(url);
     });
   media.clear();
+  avatars.clear();
 }
+const mediaKey = (uri: string, file?: IEncryptedFile) => JSON.stringify([uri, file]);
 export function download(mxc?: string, file?: IEncryptedFile, mime?: string) {
   if (typeof mxc !== "string" || !/^mxc:\/\/[^/?#]+\/[\w-]+$/.test(mxc)) return null;
-  const id = JSON.stringify([mxc, file]);
+  const id = mediaKey(mxc, file);
   const c = client();
   if (!media.has(id))
     media.set(
@@ -38,6 +40,57 @@ export function download(mxc?: string, file?: IEncryptedFile, mime?: string) {
     );
   return media.get(id)!;
 }
+// A new MXC can reach sync before the homeserver can serve it. Share one
+// retry sequence across the sidebar, timeline and visible member rows.
+type Avatar = {
+  url: string | null;
+  pending: Promise<string | null>;
+  retryAt: number;
+  listeners: Set<() => void>;
+};
+const avatars = new Map<string, Avatar>();
+
+function avatarEntry(uri?: string) {
+  if (!uri) return;
+  const cached = avatars.get(uri);
+  if (cached && Date.now() < cached.retryAt) return cached;
+  const first = download(uri);
+  if (!first) return;
+  const entry: Avatar = { url: null, pending: first, retryAt: Infinity, listeners: new Set() };
+  avatars.set(uri, entry);
+  entry.pending = (async () => {
+    let request = first;
+    for (const delay of [1000, 4000, 0]) {
+      const url = await request;
+      if (avatars.get(uri) !== entry) return null; // logged out
+      if (url) {
+        entry.url = url;
+        for (const notify of entry.listeners) notify();
+        entry.listeners.clear();
+        return url;
+      }
+      // Discard the failed media promise before retrying the same MXC.
+      media.delete(mediaKey(uri));
+      if (!delay) break;
+      await new Promise(resolve => setTimeout(resolve, delay));
+      if (avatars.get(uri) !== entry) return null;
+      request = download(uri)!;
+    }
+    entry.listeners.clear();
+    entry.retryAt = Date.now() + 30000;
+    return null;
+  })();
+  return entry;
+}
+
+export function cachedAvatar(uri: string | undefined, notify: () => void) {
+  const entry = avatarEntry(uri);
+  if (entry && !entry.url && entry.retryAt === Infinity) entry.listeners.add(notify);
+  return entry?.url ?? null;
+}
+
+export const loadAvatar = (uri?: string) => avatarEntry(uri)?.pending ?? Promise.resolve(null);
+
 export async function upload(blob: Blob, name = "avatar") {
   return (await client().uploadContent(blob, { name, type: blob.type || "application/octet-stream" }))
     .content_uri;

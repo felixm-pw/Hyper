@@ -2,7 +2,7 @@ import { EventType, ReceiptType, RelationType, MsgType, type MatrixEvent, type R
 import type { Item, Reaction, TimelinePatch } from "@/types";
 import type { ClientApi } from "../contracts";
 import { client } from "./session";
-import { download } from "./media";
+import { cachedAvatar, download } from "./media";
 export function room(id: string) {
   const r = client().getRoom(id);
   if (!r) throw Error("Room unavailable");
@@ -24,9 +24,10 @@ function rows(r: Room) {
       continue;
     }
     if (!["m.room.message", "m.room.encrypted", "m.sticker"].includes(e.getType())) continue;
-    const b = e.getContent();
+    const deleted = e.isRedacted();
+    const b = deleted ? {} : e.getContent();
     const type = text(b.msgtype).slice(2);
-    const kind: Item["kind"] = e.isRedacted()
+    const kind: Item["kind"] = deleted
       ? "deleted"
       : e.getType() === "m.room.encrypted" || e.isDecryptionFailure()
         ? "utd"
@@ -36,7 +37,7 @@ function rows(r: Room) {
             "text");
     const own = sender === me;
     const valid = !e.status && kind !== "deleted" && kind !== "utd";
-    const reply = e.replyEventId;
+    const reply = deleted ? undefined : e.replyEventId;
     const parent = reply ? byId.get(reply) : undefined;
     const body = text(b.body);
     const file = text(b.filename);
@@ -47,7 +48,7 @@ function rows(r: Room) {
       own,
       ts: e.getTs(),
       kind,
-      body: file || body,
+      body: deleted ? "Message deleted" : file || body,
       caption: file && file !== body ? body : null,
       readBy: r
         .getReceiptsForEvent(e)
@@ -112,6 +113,14 @@ function publish(next: Item[]) {
   if (!previous.length || start + end !== Math.max(previous.length, next.length))
     receive({ start, remove: previous.length - start - end, items: next.slice(start, next.length - end) });
 }
+let avatarFrame = 0;
+function refreshAvatars() {
+  if (avatarFrame) return;
+  avatarFrame = requestAnimationFrame(() => {
+    avatarFrame = 0;
+    refresh();
+  });
+}
 export function refresh(id?: string) {
   if (!current || (id && current.id !== id)) return;
   const target = current,
@@ -123,21 +132,20 @@ export function refresh(id?: string) {
     if (!event) continue;
     const b = event.getContent();
     const old = oldItems.get(item.id);
+    // Event senders are historical snapshots. Respect explicit avatar removal too.
+    const member = r.getMember(item.sender) ?? event.sender;
+    item.senderAvatar = cachedAvatar(member?.getMxcAvatarUrl(), refreshAvatars);
     if (item.kind === "deleted") continue;
     item.mediaUrl = old?.mediaUrl;
-    item.senderAvatar = old?.senderAvatar;
     const attachment = ["image", "video", "audio", "sticker", "file"].includes(item.kind);
-    const media =
-      item.mediaUrl || (attachment ? download(b.file?.url ?? b.url, b.file, item.mime ?? undefined) : null);
-    const avatar = item.senderAvatar || download(event.sender?.getMxcAvatarUrl());
-    if ((media && !item.mediaUrl) || (avatar && !item.senderAvatar))
-      void Promise.all([media, avatar]).then(([mediaUrl, senderAvatar]) => {
-        if (current !== target || target.previous !== items) return;
-
-        const updated = { ...item, mediaUrl, senderAvatar };
-        items[index] = updated;
-        target.receive({ start: index, remove: 1, items: [updated] });
-      });
+    if (!attachment || item.mediaUrl) continue;
+    const media = download(b.file?.url ?? b.url, b.file, item.mime ?? undefined);
+    void media?.then((mediaUrl) => {
+      if (!mediaUrl || current !== target || target.previous !== items) return;
+      const updated = { ...item, mediaUrl };
+      items[index] = updated;
+      target.receive({ start: index, remove: 1, items: [updated] });
+    });
   }
   publish(items);
 }
