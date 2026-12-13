@@ -167,7 +167,11 @@ export const api: ClientApi = {
       input.click();
     });
   },
-  listEmojis,
+  async listEmojis() {
+    const emojis = await listEmojis();
+    refresh();
+    return emojis;
+  },
   deleteServer: desktopOnly,
   ...calls,
   recoveryResetKey: desktopOnly,

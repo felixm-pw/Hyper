@@ -1,8 +1,9 @@
-import { EventType, ReceiptType, RelationType, MsgType, type MatrixEvent, type Room } from "matrix-js-sdk";
+import { emojiHtml, textContent } from "./emoji";
+import { EventType, ReceiptType, RelationType, type MatrixEvent, type Room } from "matrix-js-sdk";
 import type { Item, Reaction, TimelinePatch } from "@/types";
 import type { ClientApi } from "../contracts";
 import { client } from "./session";
-import { cachedAvatar, download } from "./media";
+import { cachedImage, download } from "./media";
 export function room(id: string) {
   const r = client().getRoom(id);
   if (!r) throw Error("Room unavailable");
@@ -49,6 +50,7 @@ function rows(r: Room) {
       ts: e.getTs(),
       kind,
       body: deleted ? "Message deleted" : file || body,
+      html: ["text", "notice", "emote"].includes(kind) ? emojiHtml(body, b, own, refreshImages) : undefined,
       caption: file && file !== body ? body : null,
       readBy: r
         .getReceiptsForEvent(e)
@@ -80,13 +82,16 @@ function rows(r: Room) {
     const item = rel?.event_id ? byId.get(rel.event_id) : undefined;
     if (!rel || !item || item.kind === "deleted" || e.isRedacted()) continue;
     if (rel.rel_type === RelationType.Replace && item.sender === e.getSender()) {
-      item.body = text(e.getContent()["m.new_content"]?.body);
+      const edit = e.getContent()["m.new_content"];
+      item.body = text(edit?.body);
+      item.html = emojiHtml(item.body, edit, item.own, refreshImages);
       item.edited = true;
     } else if (rel.rel_type === RelationType.Annotation && typeof rel.key === "string") {
       const reactions: Reaction[] = (item.reactions ??= []);
       let reaction = reactions.find((v) => v.key === rel.key);
       if (!reaction) {
         reaction = { key: rel.key, mine: false, count: 0, senders: [] };
+        if (rel.key.startsWith("mxc://")) reaction.url = cachedImage(rel.key, refreshImages);
         reactions.push(reaction);
       }
       if (!reaction.senders.includes(e.getSender()!)) {
@@ -113,11 +118,11 @@ function publish(next: Item[]) {
   if (!previous.length || start + end !== Math.max(previous.length, next.length))
     receive({ start, remove: previous.length - start - end, items: next.slice(start, next.length - end) });
 }
-let avatarFrame = 0;
-function refreshAvatars() {
-  if (avatarFrame) return;
-  avatarFrame = requestAnimationFrame(() => {
-    avatarFrame = 0;
+let imageFrame = 0;
+function refreshImages() {
+  if (imageFrame) return;
+  imageFrame = requestAnimationFrame(() => {
+    imageFrame = 0;
     refresh();
   });
 }
@@ -134,7 +139,7 @@ export function refresh(id?: string) {
     const old = oldItems.get(item.id);
     // Event senders are historical snapshots. Respect explicit avatar removal too.
     const member = r.getMember(item.sender) ?? event.sender;
-    item.senderAvatar = cachedAvatar(member?.getMxcAvatarUrl(), refreshAvatars);
+    item.senderAvatar = cachedImage(member?.getMxcAvatarUrl(), refreshImages);
     if (item.kind === "deleted") continue;
     item.mediaUrl = old?.mediaUrl;
     const attachment = ["image", "video", "audio", "sticker", "file"].includes(item.kind);
@@ -184,20 +189,18 @@ export const timeline: Pick<
     return m ? { room: r.name, sender: m.senderName || m.sender, body: m.body, mine: m.own } : null;
   },
   async sendText(id, body) {
-    await client().sendTextMessage(id, body);
+    await client().sendMessage(id, textContent(body));
   },
   async sendReply(id, target, body) {
     await client().sendMessage(id, {
-      msgtype: MsgType.Text,
-      body,
+      ...textContent(body),
       "m.relates_to": { "m.in_reply_to": { event_id: target } },
     });
   },
   async editMessage(id, target, body) {
     await client().sendMessage(id, {
-      msgtype: MsgType.Text,
-      body: "* " + body,
-      "m.new_content": { msgtype: MsgType.Text, body },
+      ...textContent("* " + body),
+      "m.new_content": textContent(body),
       "m.relates_to": { rel_type: RelationType.Replace, event_id: target },
     });
   },

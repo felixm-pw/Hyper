@@ -375,7 +375,7 @@ export default function Message(props: {
               <button
                 class="reaction"
                 classList={{ mine: r.mine }}
-                title={`${r.senders.map((u) => props.nameOf?.(u) ?? u).join(", ")} reacted with ${r.url ? "an emoji" : r.key}`}
+                title={`${r.senders.map((u) => props.nameOf?.(u) ?? u).join(", ")} reacted with ${r.key.startsWith("mxc://") ? "a custom emoji" : r.key}`}
                 aria-pressed={r.mine}
                 disabled={!props.onReact}
                 onClick={() => props.onReact?.(props.item, { key: r.key, url: r.url })}

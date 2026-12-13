@@ -12,6 +12,7 @@ me = "@alice:example.test"
 rid = "!room:example.test"
 encrypted=bool(os.getenv("ENCRYPTED"))
 sent = []
+emojis = bool(os.getenv("EMOJIS"))
 avatars = bool(os.getenv("AVATARS"))
 peer = "@bob:example.test"
 downloads = []
@@ -27,7 +28,7 @@ def matrix(route):
     path = urlparse(req.url).path
     data = {}
     status = 200
-    if avatars and "/media/download/" in path:
+    if (avatars or emojis) and "/media/download/" in path:
         assert req.headers.get("authorization") == "Bearer fake-secret"
         downloads.append(path.split("/")[-1])
         if downloads[-1] == "updated" and downloads.count("updated") == 1:
@@ -35,7 +36,9 @@ def matrix(route):
                                  headers={"Access-Control-Allow-Origin":"*"})
         return route.fulfill(body=Path("app-icon.png").read_bytes(),content_type="image/png",
                              headers={"Access-Control-Allow-Origin":"*"})
-    if path.endswith("/login"):
+    if emojis and path.endswith("/im.ponies.user_emotes"):
+        data = {"images":{"Smilers":{"url":"mxc://example.test/local"}}}
+    elif path.endswith("/login"):
         data = dict(user_id=me, access_token="fake-secret", device_id="TEST")
     elif path.endswith("/versions"):
         data = {"versions":["v1.11","v1.12"]}
@@ -62,6 +65,14 @@ def matrix(route):
             state.append(dict(event("m.room.member", {"membership":"join","avatar_url":"mxc://example.test/bob"},peer),
                               sender=peer,event_id="$bob"))
             data["account_data"] = {"events":[{"type":"m.direct","content":{peer:[rid]}}]}
+        if emojis:
+            uri = "mxc://example.test/remote"
+            html = (f'<img data-mx-emoticon src="{uri}" alt=":Smoge:" onerror="throw 1">'
+                    '<img data-mx-emoticon src="https://external.invalid/pixel" alt=":bad:">')
+            custom = dict(event("m.room.message", {"msgtype":"m.text","body":"hi :Smoge: :bad:",
+                          "format":"org.matrix.custom.html","formatted_body":html}), sender=peer,event_id="$emoji")
+            reaction = event("m.reaction", {"m.relates_to":{"rel_type":"m.annotation","event_id":"$emoji","key":uri}})
+            data["rooms"]["join"][rid]["timeline"]["events"].extend([custom,reaction])
     elif "/send/m.room." in path:
         assert ("/send/m.room.encrypted/" in path)==encrypted
         sent.append(req.post_data_json)
@@ -123,7 +134,7 @@ with sync_playwright() as pw:
                     && card?.naturalWidth > 0 && members.some(img => img.src === card.src)
                     && members[0].src !== members[1].src;
             }""")
-            assert sorted(downloads) == ["alice", "bob"], downloads
+            assert sorted(d for d in downloads if d in ("alice", "bob")) == ["alice", "bob"], downloads
             toggle.click()
             header = page.locator(".room-header .avatar img").first
             original = header.get_attribute("src")
@@ -143,14 +154,29 @@ with sync_playwright() as pw:
             assert downloads.count("updated") == 2, downloads
             print("Live redaction and changed avatar after transient 404 passed")
         box=page.locator("textarea").first
-        box.fill("hello back")
+        if emojis:
+            page.wait_for_function("""() => {
+                const img = document.querySelector('.msg .body img[data-mx-emoticon]');
+                const reaction = document.querySelector('.reaction img');
+                return img?.naturalWidth > 0 && reaction?.naturalWidth > 0 && img.src === reaction.src
+                    && img.src.startsWith('blob:') && !img.hasAttribute('onerror');
+            }""",timeout=8000)
+            assert page.locator(".msg .body img").count() == 1
+            assert downloads.count("remote") == 1
+        body = "hello back <3 :Smilers:" if emojis else "hello back"
+        box.fill(body)
         with page.expect_request("**/send/m.room.*/**"):
             box.press("Enter")
         page.wait_for_timeout(250)
         if encrypted:
             assert sent and sent[0]["ciphertext"] and "hello back" not in str(sent)
         else:
-            assert sent and sent[0]["body"]=="hello back"
+            assert sent and sent[0]["body"]==body
+            if emojis:
+                assert sent[0]["format"] == "org.matrix.custom.html"
+                html = sent[0]["formatted_body"]
+                assert '&lt;3 <img data-mx-emoticon src="mxc://example.test/local"' in html, html
+                assert "blob:" not in html
         box.fill("draft stays local")
         page.wait_for_timeout(600)
         assert "fake-secret" not in page.evaluate("JSON.stringify(localStorage)")

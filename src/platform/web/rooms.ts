@@ -1,7 +1,7 @@
 import { EventType, NotificationCountType, Preset, RoomType, type Room } from "matrix-js-sdk";
 import type { ClientApi } from "../contracts";
 import { client } from "./session";
-import { cachedAvatar, loadAvatar, download, upload } from "./media";
+import { cachedImage, loadAvatar, download, upload } from "./media";
 import { room } from "./timeline";
 
 export const joined = () =>
@@ -30,7 +30,7 @@ export function onAvatar(update: () => void) {
 }
 function avatar(r: Room) {
   const uri = state(r, EventType.RoomAvatar)?.url ?? r.getAvatarFallbackMember()?.getMxcAvatarUrl();
-  return cachedAvatar(uri, updateAvatars);
+  return cachedImage(uri, updateAvatars);
 }
 const counts = (r: Room) => ({
   unread: r.getUnreadNotificationCount(),

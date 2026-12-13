@@ -9,7 +9,7 @@ export function clearMedia() {
       if (url) URL.revokeObjectURL(url);
     });
   media.clear();
-  avatars.clear();
+  imagesByUri.clear();
 }
 const mediaKey = (uri: string, file?: IEncryptedFile) => JSON.stringify([uri, file]);
 export function download(mxc?: string, file?: IEncryptedFile, mime?: string) {
@@ -41,28 +41,28 @@ export function download(mxc?: string, file?: IEncryptedFile, mime?: string) {
   return media.get(id)!;
 }
 // A new MXC can reach sync before the homeserver can serve it. Share one
-// retry sequence across the sidebar, timeline and visible member rows.
-type Avatar = {
+// retry sequence across the sidebar, timeline, reactions and visible member rows.
+type CachedImage = {
   url: string | null;
   pending: Promise<string | null>;
   retryAt: number;
   listeners: Set<() => void>;
 };
-const avatars = new Map<string, Avatar>();
+const imagesByUri = new Map<string, CachedImage>();
 
-function avatarEntry(uri?: string) {
+function imageEntry(uri?: string) {
   if (!uri) return;
-  const cached = avatars.get(uri);
+  const cached = imagesByUri.get(uri);
   if (cached && Date.now() < cached.retryAt) return cached;
   const first = download(uri);
   if (!first) return;
-  const entry: Avatar = { url: null, pending: first, retryAt: Infinity, listeners: new Set() };
-  avatars.set(uri, entry);
+  const entry: CachedImage = { url: null, pending: first, retryAt: Infinity, listeners: new Set() };
+  imagesByUri.set(uri, entry);
   entry.pending = (async () => {
     let request = first;
     for (const delay of [1000, 4000, 0]) {
       const url = await request;
-      if (avatars.get(uri) !== entry) return null; // logged out
+      if (imagesByUri.get(uri) !== entry) return null; // logged out
       if (url) {
         entry.url = url;
         for (const notify of entry.listeners) notify();
@@ -73,7 +73,7 @@ function avatarEntry(uri?: string) {
       media.delete(mediaKey(uri));
       if (!delay) break;
       await new Promise(resolve => setTimeout(resolve, delay));
-      if (avatars.get(uri) !== entry) return null;
+      if (imagesByUri.get(uri) !== entry) return null;
       request = download(uri)!;
     }
     entry.listeners.clear();
@@ -83,13 +83,13 @@ function avatarEntry(uri?: string) {
   return entry;
 }
 
-export function cachedAvatar(uri: string | undefined, notify: () => void) {
-  const entry = avatarEntry(uri);
+export function cachedImage(uri: string | undefined, notify: () => void) {
+  const entry = imageEntry(uri);
   if (entry && !entry.url && entry.retryAt === Infinity) entry.listeners.add(notify);
   return entry?.url ?? null;
 }
 
-export const loadAvatar = (uri?: string) => avatarEntry(uri)?.pending ?? Promise.resolve(null);
+export const loadAvatar = (uri?: string) => imageEntry(uri)?.pending ?? Promise.resolve(null);
 
 export async function upload(blob: Blob, name = "avatar") {
   return (await client().uploadContent(blob, { name, type: blob.type || "application/octet-stream" }))
