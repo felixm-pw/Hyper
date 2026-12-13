@@ -17,7 +17,7 @@ import Icon, { type IconName } from "@/components/icons/Icon";
 import { duration, EASE, play, reducedMotion } from "@/motion";
 import {
   closeToTrayPref, DEFAULT_WELCOME_TEXT, devToolsPref, setCloseToTray, embedsPref, readReceiptsPref, reduceMotionPref, setDevTools, setEmbeds, setReadReceipts, setReduceMotion,
-  setWelcomeText, welcomeTextPref,
+  setWelcomeText, welcomeTextPref, messageFont, messageSpacing,
 } from "@/features/settings/prefs";
 import { Avatar, Backdrop, createAvatar, fallbackColor } from "@/features/chat/sidebar/RoomFace";
 import CropEditor, { cropImage, type Crop } from "@/features/media/CropEditor";
@@ -46,7 +46,7 @@ export const CATEGORIES: { key: Category; label: string; icon: IconName; hint: s
   { key: "account", label: "Account", icon: "user", hint: "Profile, Matrix ID, sign out" },
   { key: "security", label: "Security", icon: "shield", hint: "Encryption, key backup, this device" },
   { key: "emoji", label: "Emoji", icon: "emotion", hint: "Your pack, import from 7TV" },
-  { key: "appearance", label: "Appearance", icon: "palette", hint: "Motion, window, links, welcome screen" },
+  { key: "appearance", label: "Appearance", icon: "palette", hint: "Colour, messages, motion and more" },
   { key: "audio", label: "Voice & video", icon: "volume", hint: "Microphone, camera and call volume" },
   { key: "notifications", label: "Notifications", icon: "bell", hint: "Ringtone and message sounds" },
   { key: "developer", label: "Developer Tools", icon: "code", hint: "Testing tools" },
@@ -705,6 +705,52 @@ function SecuritySettings(props: {
   );
 }
 
+function MessageAppearance() {
+  const controls = [
+    { label: "Font size", pref: messageFont },
+    { label: "Vertical spacing", pref: messageSpacing },
+  ];
+  const samples = [
+    ["18:02", "Maya", "Coffee tomorrow?"],
+    ["18:03", "You", "Sure! How about ten?"],
+    ["18:04", "Maya", "See you then ☕"],
+  ];
+  return (
+    <Section title="Messages">
+      <div class="settings-field message-options">
+        <For each={controls}>{({ label, pref }) => (
+          <label>
+            <span class="settings-volume-head">
+              <span>{label}</span>
+              <span class="settings-volume-value">{pref.value()} px</span>
+            </span>
+            <input type="range" class="theme-slider" aria-label={label}
+              min={pref.min} max={pref.max} step="1" value={pref.value()}
+              aria-valuetext={pref.value() + " pixels"}
+              style={{ "--fill": ((pref.value() - pref.min) / (pref.max - pref.min)) * 100 + "%" }}
+              onInput={(e) => pref.set(e.currentTarget.valueAsNumber)} />
+          </label>
+        )}</For>
+        <div class="settings-volume-head">
+          <span class="settings-item-hint">Live preview</span>
+          <button type="button" class="link theme-reset" aria-label="Reset message appearance"
+            disabled={controls.every(({ pref }) => pref.value() === pref.initial)}
+            onClick={() => controls.forEach(({ pref }) => pref.set(pref.initial))}>Reset</button>
+        </div>
+        <div class="message-preview" role="group" aria-label="Message preview">
+          <For each={samples}>{([time, name, body]) => (
+            <div class="msg compact">
+              <span class="c-time">{time}</span>
+              <span class="sender" style={{ color: name === "You" ? "var(--accent-bright)" : "#67d5b4" }}>{name}</span>
+              <div class="body"><span class="text">{body}</span></div>
+            </div>
+          )}</For>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 function AppearanceSettings() {
   const changed = () => hue() !== DEFAULT_HUE || brightness() !== 0;
   return (
@@ -767,6 +813,7 @@ function AppearanceSettings() {
           />
         </div>
       </Section>
+      <MessageAppearance />
       <Section title="Motion">
         <label class="settings-toggle">
           <span>

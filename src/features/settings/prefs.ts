@@ -71,6 +71,26 @@ export function setWelcomeText(text: string) {
 }
 synced(WELCOME_TEXT, (raw) => setWelcomeTextPref(raw ?? ""));
 
+function messagePixels(key: string, property: string, min: number, max: number, initial: number) {
+  const [value, setValue] = createSignal(initial);
+  function apply(raw: string | null) {
+    const px = Number(raw);
+    const next = raw?.trim() && Number.isInteger(px) && px >= min && px <= max ? px : initial;
+    setValue(next);
+    document.documentElement.style.setProperty(property, next + "px");
+  }
+  apply(localStorage.getItem(key));
+  synced(key, apply);
+  function set(px: number) {
+    apply(String(px));
+    saveSetting(key, String(value()));
+  }
+  return { min, max, initial, value, set };
+}
+
+export const messageFont = messagePixels("hyper.messageFont", "--message-font", 12, 22, 14);
+export const messageSpacing = messagePixels("hyper.messageSpacing", "--message-spacing", 0, 16, 2);
+
 // How messages are drawn: compact lines (Discord style), always. (Chat
 // bubbles were an option once; the setting is gone.)
 export type ChatStyle = "bubbles" | "compact";

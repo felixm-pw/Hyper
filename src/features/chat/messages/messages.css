@@ -35,8 +35,9 @@
 
 .timeline-content:has(> .msg.compact) { gap: 0; }
 .msg.compact {
-  max-width: none; align-self: stretch; margin: 0; padding: 1px 8px; border-radius: 6px;
-  display: grid; grid-template-columns: var(--c-time-w, 44px) max-content minmax(0, 1fr); column-gap: 10px; align-items: start; line-height: 20px;
+  max-width: none; align-self: stretch; margin: 0; padding: calc(var(--message-spacing, 2px) / 2) 8px; border-radius: 6px;
+  font-size: var(--message-font, 14px);
+  display: grid; grid-template-columns: var(--c-time-w, 44px) max-content minmax(0, 1fr); column-gap: 10px; align-items: start; line-height: calc(var(--message-font, 14px) + 6px);
   transform-origin: left center;
 }
 /* no extra gap when a new group starts (a later time): every line is spaced the same */
@@ -44,7 +45,7 @@
 .msg.compact:hover { background: rgba(255, 255, 255, 0.035); }
 .msg.compact > :nth-child(n + 3) { grid-column: 3; }
 .msg.compact .c-time {
-  font-size: 11px; line-height: 20px; color: var(--muted); text-align: right; white-space: nowrap;
+  font-size: 11px; line-height: inherit; color: var(--muted); text-align: right; white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .msg.compact.grouped .c-time { visibility: hidden; }

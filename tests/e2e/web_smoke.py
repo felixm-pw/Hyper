@@ -177,6 +177,27 @@ with sync_playwright() as pw:
                 html = sent[0]["formatted_body"]
                 assert '&lt;3 <img data-mx-emoticon src="mxc://example.test/local"' in html, html
                 assert "blob:" not in html
+        if os.getenv("APPEARANCE"):
+            page.locator('[title="Settings"]').first.click()
+            page.get_by_text("Appearance", exact=True).first.click()
+            preview = page.locator(".message-preview .msg")
+            preview.first.wait_for()
+            assert preview.count() == 3
+            def metrics(row):
+                return row.evaluate("""el => {
+                    const style = getComputedStyle(el);
+                    return [getComputedStyle(el.querySelector('.body')).fontSize,
+                            parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)];
+                }""")
+            assert metrics(preview.first) == ["14px", 2]
+            font = page.get_by_role("slider", name="Font size")
+            spacing = page.get_by_role("slider", name="Vertical spacing")
+            font.press("End")
+            assert metrics(preview.first) == ["22px", 2]
+            spacing.press("End")
+            assert metrics(preview.last) == ["22px", 16]
+            page.locator('[title="Close settings (Esc)"]').first.click()
+            assert metrics(page.locator(".timeline .msg").first) == ["22px", 16]
         box.fill("draft stays local")
         page.wait_for_timeout(600)
         assert "fake-secret" not in page.evaluate("JSON.stringify(localStorage)")
@@ -189,6 +210,13 @@ with sync_playwright() as pw:
         other.get_by_text("Hyper is open in another tab",exact=False).first.wait_for()
         other.close()
         page.locator('[title="Settings"]').first.click()
+        if os.getenv("APPEARANCE"):
+            page.get_by_text("Appearance", exact=True).first.click()
+            assert metrics(preview.first) == ["22px", 16]
+            page.get_by_role("button", name="Reset message appearance").click()
+            assert metrics(preview.first) == ["14px", 2]
+            page.get_by_text("Account", exact=True).first.click()
+            print("Message preview, sliders, saved chat appearance and reset passed")
         if verify_status:
             page.get_by_text("Security", exact=True).first.click()
             page.evaluate("""async () => {

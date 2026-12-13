@@ -619,3 +619,14 @@ button.danger.solid:hover:not(:disabled) { box-shadow: 0 0 18px rgba(239, 107, 1
 .key-dlg-saved { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 13.5px; cursor: pointer; }
 .key-dlg-saved input { width: 16px; height: 16px; accent-color: var(--accent); }
 .reduce-motion .key-dlg-spinner { animation-duration: 2.4s; }
+
+.settings-field.message-options { gap: 14px; }
+.message-options .theme-slider {
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--border) var(--fill));
+}
+.message-options .theme-slider:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 4px; }
+.message-options .theme-slider::-moz-range-thumb { background: white; width: 18px; height: 18px; border: none; border-radius: 50%; }
+.message-preview {
+  margin-top: -8px; padding: 8px 0; border-radius: 10px;
+  background: var(--bg); border: 1px solid var(--border);
+}
