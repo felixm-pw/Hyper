@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="56" viewBox="0 0 320 56" role="img" aria-labelledby="title">
+  <title id="title">Use the web version now</title>
+  <defs>
+    <linearGradient id="purple" x2="1" y2="1">
+      <stop stop-color="#6956da"/>
+      <stop offset="1" stop-color="#5035ad"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="319" height="55" rx="15" fill="url(#purple)" stroke="#998cff"/>
+  <g fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="31" cy="28" r="10"/>
+    <ellipse cx="31" cy="28" rx="4.5" ry="10"/>
+    <path d="M21 28h20M281 35l14-14m-12 0h12v12"/>
+  </g>
+  <text x="160" y="34" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="16" font-weight="bold">Use the web version now</text>
+</svg>

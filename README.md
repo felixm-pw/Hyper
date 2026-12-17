@@ -4,12 +4,18 @@
 
 # Hyper
 
-Hyper is a lightweight Matrix client for Windows and Linux, with encrypted chat, servers, voice calls, screen sharing and webcam video.
+Hyper is a lightweight Matrix client for Windows, Linux and the web, with encrypted chat, servers, voice calls, screen sharing and webcam video.
 
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-7c6cf2?style=flat-square)](#installation)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Web-7c6cf2?style=flat-square)](#installation)
 [![Matrix](https://img.shields.io/badge/Matrix-E2EE-7c6cf2?style=flat-square&logo=matrix&logoColor=white)](https://matrix.org)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-7c6cf2?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 [![SolidJS](https://img.shields.io/badge/SolidJS-7c6cf2?style=flat-square&logo=solid&logoColor=white)](https://www.solidjs.com)
+
+<br>
+
+<a href="https://hyper-client.com/"><img src="assets/use-web.svg" width="320" alt="Use the web version now"/></a>
+
+<sub>Open Hyper in your browser and sign in with your Matrix account. No installation required.</sub>
 
 </div>
 
@@ -52,7 +58,7 @@ Hyper is a lightweight Matrix client for Windows and Linux, with encrypted chat,
     <td width="33%" valign="top" align="center">
       <br>
       <p align="center"><img src="https://api.iconify.design/lucide/smile.svg?color=%237c6cf2" width="20" height="20">&nbsp; <b>Make it yours</b></p>
-      <p align="center">Custom emoji with 7TV import, ringtones and sounds, accent colours, and settings that sync.</p>
+      <p align="center">Custom emoji with 7TV import, ringtones and sounds, accent colours, and customisable chat layouts.</p>
       <br>
     </td>
   </tr>
@@ -80,21 +86,23 @@ Hyper is a lightweight Matrix client for Windows and Linux, with encrypted chat,
   - [Requirements](#requirements)
   - [Run in dev](#run-in-dev)
   - [Build](#build)
+- [Hosting Hyper Web](#hosting-hyper-web)
 - [Credits](#credits)
 
 <img src="assets/divider.svg" alt="" width="100%"/>
 
 ## Installation
 
-Download the installer for your platform and run it:
+Open [hyper-client.com](https://hyper-client.com/) in a current browser such as Chrome or Firefox, or download the desktop app below.
 
-| Platform | File |
+| Platform | Get started |
 |---|---|
+| Web | [Launch Hyper](https://hyper-client.com/) |
 | Windows 10 / 11 | `Hyper_<version>_x64-setup.exe` |
 | Debian, Ubuntu | `Hyper_<version>_amd64.deb`, install with `sudo apt install ./Hyper_<version>_amd64.deb` |
 | Other Linux | `Hyper_<version>_amd64.AppImage`, make it executable and run it |
 
-Installing a new version over an old one keeps you signed in.
+Desktop updates keep you signed in. On the web, Hyper keeps your session, drafts and preferences in your browser and connects directly to your Matrix homeserver. Save your recovery key somewhere safe before clearing site data.
 
 > [!NOTE]
 > The Windows installer isn't code-signed yet, so SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**.
@@ -108,6 +116,10 @@ See the [architecture guide](docs/architecture.md) for the source layout and tes
 For the static browser client, see [Hyper Web and Cloudflare Pages](docs/web.md) and the [release checklist](docs/web-follow-ups.md).
 
 ### Requirements
+
+**Web**
+
+Install Node.js 24 with npm. You can skip the desktop dependencies and go straight to [Run in dev](#run-in-dev).
 
 **Windows**
 
@@ -130,12 +142,32 @@ Plus Rust via rustup and Node.js 20+.
 
 ### Run in dev
 
+From the repository root, run `npm ci` once to install dependencies.
+
+**Web**
+
+Run `npm run dev:web` and open [http://localhost:1421/](http://localhost:1421/). The page updates as you edit the source.
+
+For OAuth testing, [set up a trusted local certificate](docs/web.md#browser-sign-in-on-windows), then run `npm run dev:web:https` and open [https://localhost:1422/](https://localhost:1422/).
+
+**Windows and Linux**
+
 ```sh
-npm install
 npm run tauri dev
 ```
 
 ### Build
+
+**Web**
+
+```sh
+npm run build:web
+npm run preview:web
+```
+
+The build writes the static site to `dist-web/`. Open [http://localhost:4173/](http://localhost:4173/) to test the production build, including the service worker. The local preview does not apply Cloudflare Pages headers.
+
+**Windows and Linux**
 
 ```sh
 npm run tauri build
@@ -145,6 +177,30 @@ Output goes to `src-tauri/target/release/bundle/`: `nsis/` on Windows, `deb/` an
 
 > [!TIP]
 > The first build compiles matrix-sdk and takes several minutes. Later builds take a minute or two.
+
+<img src="assets/divider.svg" alt="" width="100%"/>
+
+## Hosting Hyper Web
+
+Hyper runs as a static site on Cloudflare Pages. The browser handles encryption and connects to Matrix directly. Users need a Matrix homeserver, and calls require a compatible LiveKit service.
+
+1. In Cloudflare **Workers & Pages**, create a **Pages** project and connect your GitHub repository.
+2. Use the following build settings.
+
+   | Setting | Value |
+   |---|---|
+   | Production branch | `master` |
+   | Framework preset | None |
+   | Root directory | Leave blank for the repository root |
+   | Build command | `npm run build:web` |
+   | Build output directory | `dist-web` |
+   | Environment variable | `NODE_VERSION=24` |
+
+3. Select **Save and Deploy** and open the HTTPS address Cloudflare provides. If you plan to use a custom domain, configure it before signing in. Each domain has separate browser storage.
+
+You can also upload the contents of `dist-web/` to the root of a dedicated HTTPS site. On other hosts, apply the rules in `_headers` through your server configuration and serve `.wasm` files as `application/wasm`. Avoid injecting third-party scripts into the client.
+
+See the [deployment guide](docs/web.md#cloudflare-pages) for header checks, browser permissions and storage details.
 
 <img src="assets/divider.svg" alt="" width="100%"/>
 
