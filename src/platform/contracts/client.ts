@@ -109,6 +109,7 @@ export interface ClientApi {
   createSpace: (name: string, isPublic: boolean, icon?: Blob) => Promise<string>;
   /** Join a server from an invite link, #address or !id. */
   joinSpace: (link: string) => Promise<JoinedSpace>;
+  resolveEmoji: (mxc: string) => Promise<string | null>;
   listEmojis: () => Promise<Emoji[]>;
   /** Set up key backup and a Security Key (returns the key, to show once).
    *  Fails with "APPROVE <url>" (approve on the account page, then call again)

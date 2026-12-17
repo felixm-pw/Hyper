@@ -137,7 +137,7 @@ export function createTimeline({ current, markRead, setError }: TimelineOptions)
       try {
         // The older messages arrive as a timeline event; sticky.update keeps
         // the view still when they're inserted.
-        const start = await api.loadOlder(room.id).catch(() => false);
+        const start = await api.loadOlder(room.id);
         if (seq === openSeq) setAtStart(start);
       } finally {
         if (seq === openSeq) loadingOlder = null;
@@ -148,8 +148,17 @@ export function createTimeline({ current, markRead, setError }: TimelineOptions)
   // Loads older messages by itself as you scroll up.
   const olderLoader = createOlderLoader({ load: older, atStart });
 
+  async function loadManually() {
+    const seq = openSeq;
+    try {
+      await older();
+    } catch (e) {
+      if (seq === openSeq) setError(errorText(e));
+    }
+  }
+
   return {
-    items, atStart, older, olderLoader, sticky, load, close,
+    items, atStart, older: loadManually, olderLoader, sticky, load, close,
     clear: () => setItems([]),
     isOpening: () => opening !== null,
     shouldAnimate: (item: Item) => live && item.ts > newestTs,

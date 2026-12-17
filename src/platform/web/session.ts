@@ -299,7 +299,7 @@ export function sessions(bind: (c: MatrixClient) => void) {
     },
   };
 }
-export const isActive = (c: MatrixClient) => active === c;
+export const isActive = (c = active) => !!active && active === c;
 
 // Secret storage can exist without every cross-signing secret being populated.
 // Only an explicit "no backup" response is sufficient to offer first-time setup.

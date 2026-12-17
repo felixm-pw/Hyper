@@ -1,3 +1,4 @@
+import { substituteEmoji } from "@/utils/emoji";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { duration, EASE, play } from "@/motion";
 import type { Emoji, Item, Reaction, Room } from "@/types";
@@ -11,7 +12,7 @@ import { fileSize } from "@/features/chat/composer/attachments";
 import VideoTile from "@/features/media/VideoTile";
 import { closeContextMenu, openContextMenu, type MenuItem } from "@/components/overlays/ContextMenu";
 import { quickReactions, usedReaction, type ReactionChoice } from "@/features/chat/messages/reactions";
-import EmojiPicker from "@/features/emoji/EmojiPicker";
+import EmojiPicker, { ReactionIcon } from "@/features/emoji/EmojiPicker";
 import Icon from "@/components/icons/Icon";
 
 /** `item` is the first message of a new day (or the first one loaded). */
@@ -66,12 +67,12 @@ const JUMBO_MAX = 5;
  * How many emoji a message is made of, if it's nothing but emoji (custom
  * :shortcode: images and/or standard emoji, spaces between are fine), else 0.
  */
-export function emojiOnlyCount(it: Item): number {
+export function emojiOnlyCount(it: Item, html = it.html): number {
   if (it.kind !== "text" && it.kind !== "emote") return 0;
   let text = it.body;
   let count = 0;
-  if (it.html) {
-    const doc = parser.parseFromString(it.html, "text/html");
+  if (html) {
+    const doc = parser.parseFromString(html, "text/html");
     const imgs = doc.body.querySelectorAll("img");
     for (const img of imgs) {
       if (!img.hasAttribute("data-mx-emoticon")) return 0;
@@ -164,8 +165,23 @@ export default function Message(props: {
   createEffect(() => compact() && fitTimeColumn());
   const time = () =>
     new Date(props.item.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const plainBody = () => {
+    const it = props.item;
+    // A reply from an older client starts with a quote of what it replies to
+    // ("> <@them:server> hi", then a blank line): the quote shows above instead.
+    return it.replyTo ? it.body.replace(/^(> .*\n)+\n?/, "") : it.body;
+  };
+  // Legacy messages can contain only the literal shortcode. Use the same
+  // live pack as the picker, without replacing a sender's formatted emoji.
+  const messageHtml = createMemo(() => {
+    const it = props.item;
+    if (it.html || !TEXT_KINDS.has(it.kind) || !it.body.includes(":")) return it.html;
+    const emojis = props.emojis;
+    if (!emojis?.length) return;
+    return substituteEmoji(plainBody(), code => emojis.find(e => e.shortcode === code)?.url);
+  });
   // Emoji on their own: shown big, no bubble. Fewer emoji, bigger.
-  const jumbo = createMemo(() => emojiOnlyCount(props.item));
+  const jumbo = createMemo(() => emojiOnlyCount(props.item, messageHtml()));
   const jumboSize = () => (jumbo() === 1 ? 64 : jumbo() <= 3 ? 48 : 40);
 
   // Enhanced embeds: a card per supported link. A link with a card is taken
@@ -174,18 +190,16 @@ export default function Message(props: {
     embedsPref() && TEXT_KINDS.has(props.item.kind) && props.item.body.includes("http") ? props.item.body : "",
   );
   const shown = createMemo(() => {
-    const it = props.item;
     const links = hiddenLinks();
-    // A reply from an older client starts with a quote of what it replies to
-    // ("> <@them:server> hi", then a blank line): the quote shows above instead.
-    const body = it.replyTo ? it.body.replace(/^(> .*\n)+\n?/, "") : it.body;
-    if (!links.length) return { body, html: it.html ?? null };
+    const body = plainBody();
+    const html = messageHtml();
+    if (!links.length) return { body, html };
     return {
       body: stripLinks(body, links),
-      html: it.html ? stripLinksHtml(it.html, links) : null,
+      html: html ? stripLinksHtml(html, links) : null,
     };
   });
-  const onlyLinks = () => hiddenLinks().length > 0 && (props.item.html ? !shown().html : !shown().body);
+  const onlyLinks = () => hiddenLinks().length > 0 && (messageHtml() ? !shown().html : !shown().body);
 
   // Right-click: quick reactions along the top (like Discord), then Add
   // Reaction, Reply, copy, open, edit, delete.
@@ -241,7 +255,7 @@ export default function Message(props: {
         run: () => props.onDelete!(it),
       });
     }
-    openContextMenu(e, items, canReact ? { header: () => <QuickReactions mine={it.reactions ?? []} onPick={react} /> } : {});
+    openContextMenu(e, items, canReact ? { header: () => <QuickReactions emojis={props.emojis ?? []} mine={it.reactions ?? []} onPick={react} /> } : {});
   }
 
   return (
@@ -338,7 +352,7 @@ export default function Message(props: {
             case "file":
               return <FileCard item={it} onError={props.onError} />;
             default:
-              // html is sanitised in Rust (src-tauri/src/matrix/html.rs)
+              // Only platform-sanitised or locally generated markup reaches this span.
               return (
                 <>
                   {shown().html ? <span innerHTML={shown().html!} /> : <span class="text">{shown().body}</span>}
@@ -510,7 +524,7 @@ function SeenFace(props: { room: Room }) {
 }
 
 /** The menu's top row: your most used reactions (lit if you've used it here). */
-function QuickReactions(props: { mine: Reaction[]; onPick: (choice: ReactionChoice) => void }) {
+function QuickReactions(props: { emojis: Emoji[]; mine: Reaction[]; onPick: (choice: ReactionChoice) => void }) {
   return (
     <div class="quick-reactions">
       <For each={quickReactions()}>
@@ -521,9 +535,7 @@ function QuickReactions(props: { mine: Reaction[]; onPick: (choice: ReactionChoi
             title={c.shortcode ? `:${c.shortcode}:` : c.key}
             onClick={() => props.onPick(c)}
           >
-            <Show when={c.url} fallback={<span>{c.key}</span>}>
-              <img src={c.url!} alt={c.shortcode ?? ""} draggable={false} />
-            </Show>
+            <ReactionIcon choice={c} emojis={props.emojis} />
           </button>
         )}
       </For>

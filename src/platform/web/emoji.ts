@@ -1,3 +1,4 @@
+import { escapeEmojiText, substituteEmoji } from "@/utils/emoji";
 import { Parser } from "htmlparser2";
 import { MsgType } from "matrix-js-sdk";
 import { client } from "./session";
@@ -76,24 +77,10 @@ export async function listEmojis() {
 
 // A plain fallback keeps messages readable in clients without image support.
 const format = "org.matrix.custom.html";
-const escape = (s: string) =>
-  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-
-function substitute(body: string, resolve: (code: string) => string | null | undefined) {
-  let found = false;
-  const html = escape(body).replace(/:([\w+-]+):/g, (token, code) => {
-    const url = resolve(code);
-    if (!url) return token;
-    found = true;
-    return `<img data-mx-emoticon src="${escape(url)}" alt="${token}" title="${token}" height="32">`;
-  });
-  return found ? html.replaceAll("\n", "<br>") : undefined;
-}
-
 const packs = new WeakMap<ReturnType<typeof client>, Map<string, string>>();
 export function textContent(body: string) {
   const codes = packs.get(client());
-  const html = codes && body.includes(":") ? substitute(body, (code) => codes.get(code)) : undefined;
+  const html = codes && body.includes(":") ? substituteEmoji(body, (code) => codes.get(code)) : undefined;
   const plain = { msgtype: MsgType.Text as const, body };
   return html ? ({ ...plain, format, formatted_body: html } as const) : plain;
 }
@@ -110,8 +97,12 @@ function emojiSources(content: object, html: string) {
     onopentag(name, attrs) {
       if (name === "mx-reply") quoting++;
       if (quoting || name !== "img" || !Object.hasOwn(attrs, "data-mx-emoticon")) return;
-      const code = /^:([\w+-]+):$/.exec(attrs.alt ?? attrs.title ?? "")?.[1];
-      if (code && attrs.src?.startsWith("mxc://")) codes.set(code, attrs.src);
+      if (!attrs.src?.startsWith("mxc://")) return;
+      // Clients vary between :name: and name, and may leave alt empty.
+      for (const label of [attrs.alt, attrs.title]) {
+        const code = /^:?([\w.+-]+):?$/.exec(label ?? "")?.[1];
+        if (code) codes.set(code, attrs.src);
+      }
     },
     onclosetag(name) {
       if (name === "mx-reply") quoting--;
@@ -121,16 +112,12 @@ function emojiSources(content: object, html: string) {
   return codes;
 }
 
-export function emojiHtml(body: string, content: Record<string, unknown>, own: boolean, notify: () => void) {
+export function emojiHtml(body: string, content: Record<string, unknown>, notify: () => void) {
   if (!body.includes(":")) return;
-  // Older Hyper web messages carried only a shortcode. Only infer our own
-  // pack for our own plain text, never another sender's identically named emoji.
-  const codes =
-    content?.format === format && typeof content.formatted_body === "string"
-      ? emojiSources(content, content.formatted_body)
-      : own
-        ? packs.get(client())
-        : undefined;
-  if (!codes?.size) return;
-  return substitute(body, (code) => cachedImage(codes.get(code), notify));
+  const html = content?.formatted_body;
+  const sources = typeof html === "string" && content.format === format ? emojiSources(content, html) : null;
+  if (!sources?.size) return;
+  // Keep the sender's choice authoritative even while its image is loading.
+  return substituteEmoji(body, code => cachedImage(sources.get(code), notify))
+    ?? escapeEmojiText(body).replaceAll("\n", "<br>");
 }

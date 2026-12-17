@@ -10,6 +10,8 @@ const version = createHash("sha256")
   .update(JSON.stringify(files))
   .update(await readFile(dir + "index.html"))
   .update(await readFile(dir + "_headers"))
+  .update(await readFile(dir + "manifest.webmanifest"))
+  .update(await readFile(dir + "icon.png"))
   .digest("hex")
   .slice(0, 16);
 await writeFile(

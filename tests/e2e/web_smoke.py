@@ -16,6 +16,9 @@ emojis = bool(os.getenv("EMOJIS"))
 avatars = bool(os.getenv("AVATARS"))
 peer = "@bob:example.test"
 downloads = []
+reliability = bool(os.getenv("RELIABILITY"))
+history_requests = []
+pending_logout = []
 pending_sync = []
 def event(kind, content, state=None):
     result = dict(type=kind, event_id="$"+kind, sender=me, origin_server_ts=1700000000000, content=content)
@@ -28,16 +31,24 @@ def matrix(route):
     path = urlparse(req.url).path
     data = {}
     status = 200
-    if (avatars or emojis) and "/media/download/" in path:
+    if (avatars or emojis or reliability) and "/media/download/" in path:
         assert req.headers.get("authorization") == "Bearer fake-secret"
         downloads.append(path.split("/")[-1])
+        if downloads[-1] == "photo" and downloads.count("photo") == 1:
+            return route.fulfill(status=503, json={"errcode":"M_UNKNOWN"},
+                                 headers={"Access-Control-Allow-Origin":"*"})
         if downloads[-1] == "updated" and downloads.count("updated") == 1:
             return route.fulfill(status=404, json={"errcode":"M_NOT_FOUND"},
                                  headers={"Access-Control-Allow-Origin":"*"})
         return route.fulfill(body=Path("app-icon.png").read_bytes(),content_type="image/png",
                              headers={"Access-Control-Allow-Origin":"*"})
+    if reliability and path.endswith("/logout"):
+        # A homeserver may never answer. Local cleanup must still finish.
+        pending_logout.append(route)
+        return
     if emojis and path.endswith("/im.ponies.user_emotes"):
-        data = {"images":{"Smilers":{"url":"mxc://example.test/local"}}}
+        data = {"images":{"Smilers":{"url":"mxc://example.test/local"}, "itsOK":{"url":"mxc://example.test/ok"},
+                          "Smoge":{"url":"mxc://example.test/different"}}}
     elif path.endswith("/login"):
         data = dict(user_id=me, access_token="fake-secret", device_id="TEST")
     elif path.endswith("/versions"):
@@ -56,6 +67,12 @@ def matrix(route):
             state.append(event("m.room.encryption",{"algorithm":"m.megolm.v1.aes-sha2"},""))
         message = event("m.room.message",{"msgtype":"m.text","body":"Hello from Matrix","format":"org.matrix.custom.html","formatted_body":"<b>untrusted</b>"})
         data = {"next_batch":"one","rooms":{"join":{rid:{"state":{"events":state},"timeline":{"events":[message],"limited":False}}}}}
+        if reliability:
+            timeline = data["rooms"]["join"][rid]["timeline"]
+            timeline["prev_batch"] = "history"
+            timeline["events"].append(dict(event("m.room.message", {
+                "msgtype":"m.image","body":"photo.png","url":"mxc://example.test/photo",
+                "info":{"mimetype":"image/png","w":32,"h":32}}), event_id="$photo"))
         if encrypted:
             removed = dict(event("m.room.encrypted", {}), event_id="$removed", sender=peer,
                            unsigned={"redacted_because": event("m.room.redaction", {})})
@@ -67,12 +84,14 @@ def matrix(route):
             data["account_data"] = {"events":[{"type":"m.direct","content":{peer:[rid]}}]}
         if emojis:
             uri = "mxc://example.test/remote"
-            html = (f'<img data-mx-emoticon src="{uri}" alt=":Smoge:" onerror="throw 1">'
+            html = (f'<img data-mx-emoticon src="{uri}" alt="" title="Smoge" onerror="throw 1">'
                     '<img data-mx-emoticon src="https://external.invalid/pixel" alt=":bad:">')
             custom = dict(event("m.room.message", {"msgtype":"m.text","body":"hi :Smoge: :bad:",
                           "format":"org.matrix.custom.html","formatted_body":html}), sender=peer,event_id="$emoji")
             reaction = event("m.reaction", {"m.relates_to":{"rel_type":"m.annotation","event_id":"$emoji","key":uri}})
-            data["rooms"]["join"][rid]["timeline"]["events"].extend([custom,reaction])
+            plain = dict(event("m.room.message", {"msgtype":"m.text","body":"looks good :itsOK: :unknown:"}),
+                         sender=peer,event_id="$plain")
+            data["rooms"]["join"][rid]["timeline"]["events"].extend([custom,reaction,plain])
     elif "/send/m.room." in path:
         assert ("/send/m.room.encrypted/" in path)==encrypted
         sent.append(req.post_data_json)
@@ -88,7 +107,11 @@ def matrix(route):
     elif "/profile/" in path:
         data = {"displayname":"Alice"}
     elif "/messages" in path:
-        data = {"chunk":[]}
+        history_requests.append(path)
+        if reliability and len(history_requests) == 1:
+            status, data = 403, {"errcode":"M_FORBIDDEN","error":"History unavailable"}
+        else:
+            data = {"chunk":[]}
     elif path.endswith("/filter"):
         data = {"filter_id":"1"}
     elif "/pushrules" in path:
@@ -108,6 +131,12 @@ with sync_playwright() as pw:
     if not verify_status:
         context.route(host,headers)
     page = context.new_page()
+    if emojis:
+        page.add_init_script("""localStorage.setItem("hyper.favouriteReactions", JSON.stringify([
+            {key:"mxc://example.test/local", shortcode:"Smilers", url:"blob:https://expired.invalid/old"},
+            {key:"mxc://example.test/other", shortcode:"Other", url:"media://localhost/p/example.test/other"},
+            {key:"❤️"}, {key:"👍"}
+        ]))""")
     page.set_default_timeout(20000)
     failures=[]
     page.on("pageerror",lambda e: failures.append(str(e)))
@@ -121,6 +150,13 @@ with sync_playwright() as pw:
         page.get_by_text("Test chat",exact=True).first.click()
         page.get_by_text("Hello from Matrix",exact=True).first.wait_for()
         assert page.get_by_text("untrusted").count()==0
+        if reliability:
+            page.wait_for_function("""() => document.querySelector('img[alt="photo.png"]')?.naturalWidth > 0""",timeout=6500)
+            assert downloads.count("photo") == 2, downloads
+            assert len(history_requests) == 1, history_requests
+            page.get_by_text("Load older messages", exact=True).click()
+            page.get_by_text("This is the start of your conversation.", exact=True).wait_for()
+            assert len(history_requests) == 2, history_requests
         deleted = page.locator(".msg.deleted").get_by_text("Message deleted",exact=True)
         if encrypted:
             deleted.first.wait_for(timeout=8000)
@@ -156,12 +192,20 @@ with sync_playwright() as pw:
         box=page.locator("textarea").first
         if emojis:
             page.wait_for_function("""() => {
-                const img = document.querySelector('.msg .body img[data-mx-emoticon]');
+                const img = document.querySelector('.msg .body img[alt=":Smoge:"]');
                 const reaction = document.querySelector('.reaction img');
                 return img?.naturalWidth > 0 && reaction?.naturalWidth > 0 && img.src === reaction.src
                     && img.src.startsWith('blob:') && !img.hasAttribute('onerror');
             }""",timeout=8000)
-            assert page.locator(".msg .body img").count() == 1
+            page.wait_for_function("""() => document.querySelector('.msg .body img[alt=":itsOK:"]')?.naturalWidth > 0""")
+            assert page.locator(".msg .body img").count() == 2
+            page.locator(".msg .body").filter(has_text=":unknown:").click(button="right")
+            page.wait_for_function("""() => {
+                const icons = [...document.querySelectorAll('.quick-reaction img')];
+                return icons.length === 2 && icons.every(img => img.src.startsWith('blob:') && img.naturalWidth > 0);
+            }""", timeout=8000)
+            assert downloads.count("local") == 1 and downloads.count("other") == 1, downloads
+            page.keyboard.press("Escape")
             assert downloads.count("remote") == 1
         body = "hello back <3 :Smilers:" if emojis else "hello back"
         box.fill(body)
@@ -269,6 +313,25 @@ with sync_playwright() as pw:
         page.reload()
         page.wait_for_selector(".login-card")
         page.wait_for_timeout(300)
+        if reliability:
+            assert pending_logout
+            for route in pending_logout:
+                route.abort()
+            remaining = page.evaluate("""async () => {
+                const db = await new Promise((resolve,reject) => {
+                    const req = indexedDB.open("hyper-web");
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error);
+                });
+                const keys = await new Promise((resolve,reject) => {
+                    const req = db.transaction("data").objectStore("data").getAllKeys();
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error);
+                });
+                db.close();
+                return keys;
+            }""")
+            assert remaining == [], remaining
         assert not failures,failures
         print("Browser login, WASM, sync, message, draft, session restore, tab lock, logout passed", "encrypted" if encrypted else "plain")
     except Exception:

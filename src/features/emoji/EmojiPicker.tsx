@@ -3,7 +3,8 @@
 // the wheel, no scrollbar shown. Right-click an emoji → Favourite puts it in
 // one of the 4 quick reaction slots (the top row of a message's menu).
 
-import { createSignal, For, Show } from "solid-js";
+import { api } from "@/platform";
+import { createResource, createSignal, For, Show } from "solid-js";
 import type { Emoji } from "@/types";
 import { closeContextMenu, openContextMenu } from "@/components/overlays/ContextMenu";
 import { COMMON_EMOJI, customChoice, quickReactions, setFavourite, type ReactionChoice } from "@/features/chat/messages/reactions";
@@ -12,7 +13,7 @@ export default function EmojiPicker(props: { emojis: Emoji[]; onPick: (choice: R
   const favouriteMenu = (e: MouseEvent, choice: ReactionChoice) => {
     e.stopPropagation(); // not the message's own menu
     openContextMenu(e, [
-      { label: "Favourite", icon: "star", run: () => {}, submenu: () => <FavouriteSlots choice={choice} /> },
+      { label: "Favourite", icon: "star", run: () => {}, submenu: () => <FavouriteSlots emojis={props.emojis} choice={choice} /> },
     ]);
   };
   return (
@@ -49,9 +50,27 @@ export default function EmojiPicker(props: { emojis: Emoji[]; onPick: (choice: R
   );
 }
 
+// Always resolve the stable MXC key, including legacy favourites that stored
+// a previous session's blob URL. Reactions can come from someone else's pack.
+export function ReactionIcon(props: { choice: ReactionChoice; emojis: Emoji[] }) {
+  const key = () => props.choice.key;
+  const local = () => props.emojis.find(e => e.mxc === key())?.url;
+  const [remote] = createResource(
+    () => key().startsWith("mxc://") && !local() && key(),
+    async mxc => api.resolveEmoji(mxc).catch(() => null),
+  );
+  return (
+    <Show when={key().startsWith("mxc://")} fallback={<span>{key()}</span>}>
+      <Show when={local() || (!remote.loading && remote())} keyed fallback={<span>?</span>}>
+        {url => <img src={url} alt={props.choice.shortcode ?? ""} draggable={false} />}
+      </Show>
+    </Show>
+  );
+}
+
 /** The 4 quick reaction slots: hovering one shows `choice` in it, clicking
  *  puts it there. */
-function FavouriteSlots(props: { choice: ReactionChoice }) {
+function FavouriteSlots(props: { emojis: Emoji[]; choice: ReactionChoice }) {
   const [over, setOver] = createSignal<number | null>(null);
   return (
     <div class="quick-reactions favourite-slots" onPointerLeave={() => setOver(null)}>
@@ -69,9 +88,7 @@ function FavouriteSlots(props: { choice: ReactionChoice }) {
                 closeContextMenu();
               }}
             >
-              <Show when={shown().url} fallback={<span>{shown().key}</span>} keyed>
-                {(url) => <img src={url} alt={shown().shortcode ?? ""} draggable={false} />}
-              </Show>
+              <ReactionIcon choice={shown()} emojis={props.emojis} />
             </button>
           );
         }}

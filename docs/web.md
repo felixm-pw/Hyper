@@ -50,7 +50,7 @@ Alternatively, upload the contents of `dist-web/` directly. Keep `index.html`, `
 
 Use a dedicated HTTPS origin with no injected analytics or other third-party scripts. Keep the origin stable because storage, notification permissions and OAuth redirects are origin-specific. Verify the deployed response headers with `curl -I https://YOUR-HOST/`. Check that the WASM response uses `application/wasm`. Vite preview does not apply Pages' `_headers` automatically.
 
-The service worker caches an explicit build file list. It skips URLs with query strings, authenticated requests and Matrix endpoints. Close all open tabs after an update to allow the new worker to activate. Offline startup does not guarantee access to every conversation or offline sending.
+The service worker caches an explicit build file list. It skips URLs with query strings, authenticated requests and Matrix endpoints. Online reloads check the home page for a new release. If a previous version remains active, close all Hyper tabs and reopen the site so the new worker can activate. Offline startup does not guarantee access to every conversation or offline sending.
 
 ## Data and permissions
 
@@ -66,7 +66,8 @@ With the production preview running, install Python Playwright and Chromium on P
 
 ```sh
 python tests/e2e/web_smoke.py
-ENCRYPTED=1 python tests/e2e/web_smoke.py
+ENCRYPTED=1 AVATARS=1 EMOJIS=1 python tests/e2e/web_smoke.py
+APPEARANCE=1 RELIABILITY=1 python tests/e2e/web_smoke.py
 python tests/e2e/web_shell.py
 python tests/e2e/web_login.py
 ```

@@ -20,7 +20,7 @@ import { rooms, joined, channelIds, onAvatar } from "./rooms";
 import { events, emit } from "./events";
 import { system } from "./system";
 import { timeline, refresh, isOpen } from "./timeline";
-import { attachments, clearMedia } from "./media";
+import { attachments, clearMedia, loadImage, retryFailedMedia } from "./media";
 export { events, system };
 export const openUrl = system.openUrl;
 
@@ -69,6 +69,10 @@ function bind(c: MatrixClient) {
   }
   c.on(ClientEvent.Sync, (state, prev) => {
     update();
+    if (state === "SYNCING" && (prev === "ERROR" || prev === "RECONNECTING")) {
+      retryFailedMedia();
+      refresh();
+    }
     if (state === "PREPARED" || (state === "SYNCING" && prev !== "SYNCING")) {
       refreshRecovery();
     }
@@ -127,7 +131,9 @@ export const api: ClientApi = {
     if (client().getUserId() === u) await set(["draft", u, id], text, store);
   },
   async setNotifyMode(id, mode) {
+    const owner = client();
     const modes: Record<string, NotifyMode> = (await get("modes", store)) ?? {};
+    if (!isActive(owner)) return;
     if (mode === "default") delete modes[id];
     else modes[id] = mode;
     await set("modes", modes, store);
@@ -137,7 +143,8 @@ export const api: ClientApi = {
     return get("settings", store);
   },
   async setSyncedSettings(content) {
-    await set("settings", content, store);
+    // A debounced preference write may fire after local sign-out.
+    if (isActive()) await set("settings", content, store);
   },
   async listSounds() {
     return (await keys(store))
@@ -150,6 +157,7 @@ export const api: ClientApi = {
     return bytes;
   },
   async openSoundsFolder() {
+    const owner = client();
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "audio/*";
@@ -158,7 +166,10 @@ export const api: ClientApi = {
       input.onchange = async () => {
         try {
           const file = input.files?.[0];
-          if (file) await set("sound:" + file.name, await file.arrayBuffer(), store);
+          if (file) {
+            const bytes = await file.arrayBuffer();
+            if (isActive(owner)) await set("sound:" + file.name, bytes, store);
+          }
           resolve();
         } catch (e) {
           reject(e);
@@ -167,11 +178,8 @@ export const api: ClientApi = {
       input.click();
     });
   },
-  async listEmojis() {
-    const emojis = await listEmojis();
-    refresh();
-    return emojis;
-  },
+  resolveEmoji: loadImage,
+  listEmojis,
   deleteServer: desktopOnly,
   ...calls,
   recoveryResetKey: desktopOnly,

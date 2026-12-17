@@ -1,95 +1,102 @@
 import { EventType } from "matrix-js-sdk";
 import { decryptAttachment, encryptAttachment, type IEncryptedFile } from "matrix-encrypt-attachment";
 import type { ClientApi } from "../contracts";
-import { client } from "./session";
-const media = new Map<string, Promise<string | null>>();
-export function clearMedia() {
-  for (const pending of media.values())
-    void pending.then((url) => {
-      if (url) URL.revokeObjectURL(url);
-    });
-  media.clear();
-  imagesByUri.clear();
-}
-const mediaKey = (uri: string, file?: IEncryptedFile) => JSON.stringify([uri, file]);
-export function download(mxc?: string, file?: IEncryptedFile, mime?: string) {
-  if (typeof mxc !== "string" || !/^mxc:\/\/[^/?#]+\/[\w-]+$/.test(mxc)) return null;
-  const id = mediaKey(mxc, file);
-  const c = client();
-  if (!media.has(id))
-    media.set(
-      id,
-      (async () => {
-        const url = c.mxcUrlToHttp(mxc, undefined, undefined, undefined, false, false, true);
-        if (!url || new URL(url).origin !== new URL(c.getHomeserverUrl()).origin) return null;
-        const r = await fetch(url, {
-          headers: { Authorization: "Bearer " + c.getAccessToken() },
-          credentials: "omit",
-          redirect: "error",
-        });
-        if (!r.ok) return null;
-        const raw = await r.arrayBuffer();
-        const type = mime || r.headers.get("Content-Type") || "";
-        const safe = /^(image\/(png|jpeg|webp|gif|avif)|audio\/[\w.+-]+|video\/[\w.+-]+)$/i.test(type);
-        return URL.createObjectURL(
-          new Blob([file ? await decryptAttachment(raw, file) : raw], {
-            type: safe ? type : "application/octet-stream",
-          }),
-        );
-      })().catch(() => null),
-    );
-  return media.get(id)!;
-}
-// A new MXC can reach sync before the homeserver can serve it. Share one
-// retry sequence across the sidebar, timeline, reactions and visible member rows.
-type CachedImage = {
+import { client, isActive } from "./session";
+
+// One request per MXC and encryption descriptor, shared by every consumer.
+// Failed downloads cool down instead of poisoning the cache until logout.
+type MediaEntry = {
   url: string | null;
   pending: Promise<string | null>;
   retryAt: number;
   listeners: Set<() => void>;
 };
-const imagesByUri = new Map<string, CachedImage>();
+const media = new Map<string, MediaEntry>();
+let lifetime = new AbortController();
 
-function imageEntry(uri?: string) {
-  if (!uri) return;
-  const cached = imagesByUri.get(uri);
-  if (cached && Date.now() < cached.retryAt) return cached;
-  const first = download(uri);
-  if (!first) return;
-  const entry: CachedImage = { url: null, pending: first, retryAt: Infinity, listeners: new Set() };
-  imagesByUri.set(uri, entry);
-  entry.pending = (async () => {
-    let request = first;
-    for (const delay of [1000, 4000, 0]) {
-      const url = await request;
-      if (imagesByUri.get(uri) !== entry) return null; // logged out
-      if (url) {
-        entry.url = url;
-        for (const notify of entry.listeners) notify();
-        entry.listeners.clear();
-        return url;
+export function clearMedia() {
+  lifetime.abort();
+  lifetime = new AbortController();
+  for (const entry of media.values()) {
+    if (entry.url) URL.revokeObjectURL(entry.url);
+  }
+  media.clear();
+}
+
+export function retryFailedMedia() {
+  for (const [id, entry] of media) if (entry.retryAt !== Infinity) media.delete(id);
+}
+
+async function retrieve(uri: string, signal: AbortSignal, file?: IEncryptedFile, mime?: string) {
+  const c = client();
+  const url = c.mxcUrlToHttp(uri, undefined, undefined, undefined, false, false, true);
+  if (!url || new URL(url).origin !== new URL(c.getHomeserverUrl()).origin) return null;
+  // A new MXC can reach sync before the homeserver can serve it. Retry
+  // transport failures too, but never re-download on a decryption error.
+  for (const delay of [0, 1000, 4000]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    if (signal.aborted || !isActive(c)) return null;
+    let raw: ArrayBuffer;
+    let type: string;
+    try {
+      const response = await fetch(url, {
+        headers: { Authorization: "Bearer " + c.getAccessToken() },
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        signal,
+      });
+      if (!response.ok) {
+        if ([404, 408].includes(response.status) || response.status >= 500) continue;
+        return null;
       }
-      // Discard the failed media promise before retrying the same MXC.
-      media.delete(mediaKey(uri));
-      if (!delay) break;
-      await new Promise(resolve => setTimeout(resolve, delay));
-      if (imagesByUri.get(uri) !== entry) return null;
-      request = download(uri)!;
+      raw = await response.arrayBuffer();
+      type = mime || response.headers.get("Content-Type") || "";
+    } catch {
+      if (signal.aborted) return null;
+      continue;
     }
+    const bytes = file ? await decryptAttachment(raw, file) : raw;
+    if (signal.aborted || !isActive(c)) return null;
+    const safe = /^(image\/(png|jpeg|webp|gif|avif)|audio\/[\w.+-]+|video\/[\w.+-]+)$/i.test(type);
+    return URL.createObjectURL(new Blob([bytes], { type: safe ? type : "application/octet-stream" }));
+  }
+  return null;
+}
+
+function mediaEntry(uri?: string, file?: IEncryptedFile, mime?: string) {
+  if (typeof uri !== "string" || !/^mxc:\/\/[^/?#]+\/[\w-]+$/.test(uri)) return;
+  const id = JSON.stringify([uri, file]);
+  const cached = media.get(id);
+  if (cached && Date.now() < cached.retryAt) return cached;
+  const pending = retrieve(uri, lifetime.signal, file, mime).catch(() => null);
+  const entry: MediaEntry = { url: null, pending, retryAt: Infinity, listeners: new Set() };
+  media.set(id, entry);
+  entry.pending = pending.then(url => {
+    if (media.get(id) !== entry) {
+      if (url) URL.revokeObjectURL(url);
+      return null;
+    }
+    entry.url = url;
+    if (!url) entry.retryAt = Date.now() + 30000;
+    else for (const notify of entry.listeners) notify();
     entry.listeners.clear();
-    entry.retryAt = Date.now() + 30000;
-    return null;
-  })();
+    return url;
+  });
   return entry;
 }
 
 export function cachedImage(uri: string | undefined, notify: () => void) {
-  const entry = imageEntry(uri);
+  const entry = mediaEntry(uri);
   if (entry && !entry.url && entry.retryAt === Infinity) entry.listeners.add(notify);
   return entry?.url ?? null;
 }
 
-export const loadAvatar = (uri?: string) => imageEntry(uri)?.pending ?? Promise.resolve(null);
+export function download(uri?: string, file?: IEncryptedFile, mime?: string) {
+  return mediaEntry(uri, file, mime)?.pending ?? null;
+}
+
+export const loadImage = (uri?: string) => download(uri) ?? Promise.resolve(null);
 
 export async function upload(blob: Blob, name = "avatar") {
   return (await client().uploadContent(blob, { name, type: blob.type || "application/octet-stream" }))

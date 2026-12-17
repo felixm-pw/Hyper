@@ -12,9 +12,23 @@ with sync_playwright() as pw:
     page.wait_for_selector(".login-card",timeout=8000)
     page.wait_for_function("navigator.serviceWorker.controller || navigator.serviceWorker.getRegistration().then(r=>!!r?.active)",timeout=8000)
     page.evaluate("navigator.serviceWorker.ready")
+    # Simulate a previous deployment still controlling this tab. An online
+    # reload must fetch today's HTML, but offline startup still uses the shell.
+    page.reload()
+    page.evaluate("""async () => {
+      const cache = await caches.open((await caches.keys()).find(k => k.startsWith('hyper-shell-')));
+      const res = await cache.match('/');
+      const html = (await res.text()).replace('<head>', '<head><meta name="previous-release">');
+      if (!html.includes('previous-release')) throw Error('Missing HTML head');
+      await cache.put('/', new Response(html, {headers:res.headers}));
+    }""")
+    page.reload()
+    assert not page.locator('meta[name="previous-release"]').count(), "Online reload served the previous release"
+    page.wait_for_selector(".login-card")
     context.set_offline(True)
     page.reload()
     page.wait_for_selector(".login-card",timeout=15000)
+    assert page.locator('meta[name="previous-release"]').count(), "Offline reload missed cached shell"
     page.locator("input").first.click()
     count=page.evaluate("""async ()=>{
       const name=(await caches.keys()).find(k=>k.startsWith('hyper-shell-'))

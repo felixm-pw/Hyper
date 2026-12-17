@@ -1,4 +1,4 @@
-import { Channel as IpcChannel, invoke } from "@tauri-apps/api/core";
+import { Channel as IpcChannel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
@@ -141,6 +141,12 @@ export const api = {
   /** Join a server from an invite link, #address or !id. */
   joinSpace: (link: string) => invoke<JoinedSpace>("join_space", { link }),
 
+  // Mirror media::plain_url using the platform's custom protocol origin.
+  resolveEmoji: async (mxc: string) => {
+    const match = /^mxc:\/\/([a-zA-Z0-9_.:\[\]-]+)\/([\w-]+)$/.exec(mxc);
+    if (!match || match[1] === "." || match[1] === "..") return null;
+    return `${convertFileSrc("p", "media")}/${match[1]}/${match[2]}`;
+  },
   listEmojis: () => invoke<Emoji[]>("list_emojis"),
 
   /** Set up key backup and a Security Key (returns the key, to show once).

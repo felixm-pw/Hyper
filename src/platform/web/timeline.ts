@@ -50,7 +50,7 @@ function rows(r: Room) {
       ts: e.getTs(),
       kind,
       body: deleted ? "Message deleted" : file || body,
-      html: ["text", "notice", "emote"].includes(kind) ? emojiHtml(body, b, own, refreshImages) : undefined,
+      html: ["text", "notice", "emote"].includes(kind) ? emojiHtml(body, b, refreshImages) : undefined,
       caption: file && file !== body ? body : null,
       readBy: r
         .getReceiptsForEvent(e)
@@ -84,7 +84,7 @@ function rows(r: Room) {
     if (rel.rel_type === RelationType.Replace && item.sender === e.getSender()) {
       const edit = e.getContent()["m.new_content"];
       item.body = text(edit?.body);
-      item.html = emojiHtml(item.body, edit, item.own, refreshImages);
+      item.html = emojiHtml(item.body, edit, refreshImages);
       item.edited = true;
     } else if (rel.rel_type === RelationType.Annotation && typeof rel.key === "string") {
       const reactions: Reaction[] = (item.reactions ??= []);

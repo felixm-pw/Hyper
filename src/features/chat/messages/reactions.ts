@@ -11,6 +11,11 @@ import { saveSetting, synced } from "@/features/settings/settingsSync";
 /** One thing to react with: an emoji, or a custom emoji (mxc key + picture). */
 export type ReactionChoice = { key: string; url?: string | null; shortcode?: string };
 
+// Blob URLs expire on navigation and desktop media URLs are device-specific.
+function stored(choices: ReactionChoice[]) {
+  return JSON.stringify(choices.map(({ key, shortcode }) => ({ key, shortcode })));
+}
+
 const KEY = "hyper.recentReactions";
 const KEEP = 16;
 /** How many the menu's quick row shows. */
@@ -46,7 +51,7 @@ export function setFavourite(slot: number, choice: ReactionChoice) {
   const was = next.findIndex((r) => r.key === choice.key);
   if (was >= 0) next[was] = next[slot];
   next[slot] = choice;
-  saveSetting(FAV_KEY, JSON.stringify(next));
+  saveSetting(FAV_KEY, stored(next));
   setFavourites(next);
 }
 
@@ -63,7 +68,7 @@ export function quickReactions(): ReactionChoice[] {
 /** You reacted with this: it moves to the front of your recents. */
 export function usedReaction(choice: ReactionChoice) {
   const next = [choice, ...recent().filter((r) => r.key !== choice.key)].slice(0, KEEP);
-  saveSetting(KEY, JSON.stringify(next));
+  saveSetting(KEY, stored(next));
   setRecent(next);
 }
 synced(KEY, () => setRecent(read()));
