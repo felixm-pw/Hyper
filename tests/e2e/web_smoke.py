@@ -11,6 +11,8 @@ host = "http://localhost:1421/" if verify_status else "http://localhost:4173/"
 me = "@alice:example.test"
 rid = "!room:example.test"
 encrypted=bool(os.getenv("ENCRYPTED"))
+links = bool(os.getenv("LINKS"))
+urls = ["https://x.com/example/status/123?s=46", "https://www.instagram.com/reel/example/?igsh=abc&next=1"]
 sent = []
 emojis = bool(os.getenv("EMOJIS"))
 avatars = bool(os.getenv("AVATARS"))
@@ -31,6 +33,8 @@ def matrix(route):
     path = urlparse(req.url).path
     data = {}
     status = 200
+    if links and req.url in urls:
+        return route.fulfill(content_type="text/html", body="Mock destination")
     if (avatars or emojis or reliability) and "/media/download/" in path:
         assert req.headers.get("authorization") == "Bearer fake-secret"
         downloads.append(path.split("/")[-1])
@@ -67,6 +71,11 @@ def matrix(route):
             state.append(event("m.room.encryption",{"algorithm":"m.megolm.v1.aes-sha2"},""))
         message = event("m.room.message",{"msgtype":"m.text","body":"Hello from Matrix","format":"org.matrix.custom.html","formatted_body":"<b>untrusted</b>"})
         data = {"next_batch":"one","rooms":{"join":{rid:{"state":{"events":state},"timeline":{"events":[message],"limited":False}}}}}
+        if links:
+            data["rooms"]["join"][rid]["timeline"]["events"].append(dict(event("m.room.message", {
+                "msgtype":"m.text", "body":f"{urls[0]}\nSee ({urls[1]}). javascript:alert(1) <img src=x>",
+                "format":"org.matrix.custom.html", "formatted_body":'<a href="https://wrong.invalid">fake</a>'
+            }), event_id="$links"))
         if reliability:
             timeline = data["rooms"]["join"][rid]["timeline"]
             timeline["prev_batch"] = "history"
@@ -150,6 +159,18 @@ with sync_playwright() as pw:
         page.get_by_text("Test chat",exact=True).first.click()
         page.get_by_text("Hello from Matrix",exact=True).first.wait_for()
         assert page.get_by_text("untrusted").count()==0
+        if links:
+            anchors = page.locator(".msg .body a")
+            assert anchors.all_text_contents() == urls, anchors.all_text_contents()
+            assert not page.locator('.msg .body img[src="x"]').count()
+            for i, url in enumerate(urls):
+                with context.expect_page(timeout=5000) as opened:
+                    anchors.nth(i).click()
+                popup = opened.value
+                popup.wait_for_url(url)
+                assert popup.evaluate("window.opener === null")
+                popup.close()
+            print("Chat links opened safely in separate tabs")
         if reliability:
             page.wait_for_function("""() => document.querySelector('img[alt="photo.png"]')?.naturalWidth > 0""",timeout=6500)
             assert downloads.count("photo") == 2, downloads

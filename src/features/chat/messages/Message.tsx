@@ -1,4 +1,4 @@
-import { substituteEmoji } from "@/utils/emoji";
+import { messageHtml as renderMessageHtml } from "@/utils/emoji";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { duration, EASE, play } from "@/motion";
 import type { Emoji, Item, Reaction, Room } from "@/types";
@@ -177,8 +177,7 @@ export default function Message(props: {
     const it = props.item;
     if (it.html || !TEXT_KINDS.has(it.kind) || !it.body.includes(":")) return it.html;
     const emojis = props.emojis;
-    if (!emojis?.length) return;
-    return substituteEmoji(plainBody(), code => emojis.find(e => e.shortcode === code)?.url);
+    return renderMessageHtml(plainBody(), code => emojis?.find(e => e.shortcode === code)?.url);
   });
   // Emoji on their own: shown big, no bubble. Fewer emoji, bigger.
   const jumbo = createMemo(() => emojiOnlyCount(props.item, messageHtml()));

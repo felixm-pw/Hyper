@@ -1,3 +1,4 @@
+import { messageLinks } from "@/utils/links";
 // Every supported site, and finding their links in a message.
 
 import type { EmbedProvider, FoundEmbed } from "@/features/chat/messages/embeds/types";
@@ -10,20 +11,9 @@ export const providers: EmbedProvider<unknown>[] = [github, youtube];
 /** At most this many cards under one message. */
 const MAX_PER_MESSAGE = 3;
 
-const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
-// Punctuation that usually ends the sentence rather than the link.
-const TRAILING = /[)\].,!?;:'"»”’]+$/;
-
 export function findEmbeds(text: string): FoundEmbed[] {
   const found: FoundEmbed[] = [];
-  for (const raw of text.match(URL_RE) ?? []) {
-    const written = raw.replace(TRAILING, "");
-    let url: URL;
-    try {
-      url = new URL(written);
-    } catch {
-      continue;
-    }
+  for (const { written, url } of messageLinks(text)) {
     for (const provider of providers) {
       const key = provider.match(url);
       if (!key) continue;

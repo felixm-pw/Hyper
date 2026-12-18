@@ -1,4 +1,4 @@
-import { escapeEmojiText, substituteEmoji } from "@/utils/emoji";
+import { escapeEmojiText, messageHtml, substituteEmoji } from "@/utils/emoji";
 import { Parser } from "htmlparser2";
 import { MsgType } from "matrix-js-sdk";
 import { client } from "./session";
@@ -118,6 +118,6 @@ export function emojiHtml(body: string, content: Record<string, unknown>, notify
   const sources = typeof html === "string" && content.format === format ? emojiSources(content, html) : null;
   if (!sources?.size) return;
   // Keep the sender's choice authoritative even while its image is loading.
-  return substituteEmoji(body, code => cachedImage(sources.get(code), notify))
+  return messageHtml(body, code => cachedImage(sources.get(code), notify))
     ?? escapeEmojiText(body).replaceAll("\n", "<br>");
 }
