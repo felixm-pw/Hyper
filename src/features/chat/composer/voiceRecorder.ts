@@ -34,7 +34,7 @@ export function createVoiceRecorder(onError: (message: string) => void) {
   let mic: Mic | null = null;
   let sampler: number | undefined;
   let startedAt = 0;
-  let keep = true; // false: the recording is thrown away when it stops
+  let opening: symbol | undefined;
 
   function release() {
     clearInterval(sampler);
@@ -44,13 +44,21 @@ export function createVoiceRecorder(onError: (message: string) => void) {
   }
 
   async function start() {
-    if (stage() !== "idle") return;
+    // Permission and device startup are asynchronous. Never let a second
+    // click orphan a live microphone and its waveform sampler.
+    if (opening || stage() !== "idle") return;
+    const request = opening = Symbol();
     // The chosen microphone at the chosen volume (Settings → Audio).
     try {
-      mic = await openMic();
+      const source = await openMic();
+      if (opening !== request) return source.stop();
+      mic = source;
     } catch (e) {
+      if (opening !== request) return;
       onError(`Microphone unavailable: ${e instanceof Error ? e.message : String(e)}`);
       return;
+    } finally {
+      if (opening === request) opening = undefined;
     }
     const chunks: Blob[] = [];
     let recorder: MediaRecorder;
@@ -64,10 +72,11 @@ export function createVoiceRecorder(onError: (message: string) => void) {
     }
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = () => {
+      if (rec !== recorder) return;
       const duration = (Date.now() - startedAt) / 1000;
       release();
       const blob = new Blob(chunks, { type });
-      if (!keep || !blob.size) return setStage("idle");
+      if (!blob.size) return setStage("idle");
       setClip({ blob, url: URL.createObjectURL(blob), duration, name: `voice-${Date.now()}.ogg` });
       setStage("review");
     };
@@ -86,11 +95,16 @@ export function createVoiceRecorder(onError: (message: string) => void) {
       setElapsed((Date.now() - startedAt) / 1000);
     }, SAMPLE_MS);
 
-    keep = true;
     setLevels([]);
     setElapsed(0);
     startedAt = Date.now();
-    recorder.start();
+    try {
+      recorder.start();
+    } catch {
+      release();
+      onError("Could not start voice recording.");
+      return;
+    }
     rec = recorder;
     setStage("recording");
   }
@@ -98,6 +112,7 @@ export function createVoiceRecorder(onError: (message: string) => void) {
   /** Stop recording; the clip is then up for review. */
   function stop(): Promise<Clip | null> {
     if (!rec || rec.state === "inactive") return Promise.resolve(clip());
+    clearInterval(sampler);
     const r = rec;
     return new Promise((done) => {
       r.addEventListener("stop", () => queueMicrotask(() => done(clip())), { once: true });
@@ -107,9 +122,9 @@ export function createVoiceRecorder(onError: (message: string) => void) {
 
   /** Throw the recording (or the clip) away and go back to typing. */
   function discard() {
-    keep = false;
+    opening = undefined;
     if (rec && rec.state !== "inactive") rec.stop();
-    else release();
+    release();
     const c = clip();
     if (c) URL.revokeObjectURL(c.url);
     setClip(null);

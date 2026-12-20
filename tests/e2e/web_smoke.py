@@ -316,11 +316,34 @@ with sync_playwright() as pw:
                 assert '&lt;3 <img data-mx-emoticon src="mxc://example.test/local"' in html, html
                 assert "blob:" not in html
         if voice:
-            page.get_by_title("Record voice note").click()
+            # A second click can arrive while the browser is opening the microphone.
+            page.get_by_title("Record voice note").evaluate("""button => {
+                const devices = navigator.mediaDevices;
+                const open = devices.getUserMedia.bind(devices);
+                window.voiceTracks = [];
+                devices.getUserMedia = async constraints => {
+                    const stream = await open(constraints);
+                    window.voiceTracks.push(...stream.getAudioTracks());
+                    return stream;
+                };
+                button.click();
+                button.click();
+            }""")
             page.get_by_title("Stop recording").wait_for()
             page.wait_for_timeout(1300)
             page.get_by_title("Stop recording").click()
             page.get_by_title("Discard voice note").wait_for()
+            wave = page.locator(".voice-bar.review .voice-wave")
+            def heights():
+                return wave.evaluate("el => Array.from(el.children, bar => bar.style.height)")
+            frozen = heights()
+            page.wait_for_timeout(500)
+            assert frozen and heights() == frozen, "Waveform changed after Stop"
+            assert page.evaluate("voiceTracks.length === 1 && voiceTracks[0].readyState === 'ended'")
+            page.get_by_title("Listen back").click()
+            wave.locator(".played").first.wait_for(timeout=3000)
+            assert heights() == frozen, "Playback changed the waveform shape"
+            print("Stopped waveform, microphone release and playback progress passed")
             with page.expect_request("**/send/m.room.*/**", timeout=10000):
                 page.get_by_title("Send voice note").click()
             page.get_by_title("Record voice note").wait_for()
