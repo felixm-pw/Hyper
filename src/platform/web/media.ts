@@ -141,7 +141,14 @@ export const attachments: Pick<ClientApi, "sendAttachment" | "saveMedia" | "copy
       msgtype: "m." + msgtype,
       body: opts?.caption || name,
       filename: name,
-      info: { mimetype: mime, size: file.size, w: opts?.size?.width, h: opts?.size?.height },
+      info: { mimetype: mime, size: file.size, w: opts?.size?.width, h: opts?.size?.height, duration: opts?.voice?.duration },
+      ...(opts?.voice ? {
+        "org.matrix.msc3245.voice": {},
+        "org.matrix.msc1767.audio": {
+          duration: opts.voice.duration,
+          waveform: opts.voice.waveform.map(level => Math.round(level * 1024)),
+        },
+      } : {}),
       ...(data ? { file: { ...data.info, url } } : { url }),
       ...(opts?.replyTo ? { "m.relates_to": { "m.in_reply_to": { event_id: opts.replyTo } } } : {}),
     } as never);

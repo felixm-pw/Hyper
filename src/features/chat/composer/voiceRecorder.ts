@@ -3,9 +3,6 @@
 //
 // While recording, the mic's loudness is sampled a dozen times a second for
 // the live waveform; the same samples draw the clip's waveform afterwards.
-//
-// TODO: remux to Ogg/Opus in Rust and add MSC3245 voice + waveform metadata
-// (the levels here) so Element iOS can play them and show the waveform.
 
 import { createSignal, onCleanup } from "solid-js";
 import { openMic, type Mic } from "@/features/calls/audio";
@@ -14,6 +11,18 @@ export type Clip = { blob: Blob; url: string; duration: number; name: string };
 export type VoiceStage = "idle" | "recording" | "review";
 
 const SAMPLE_MS = 80;
+
+// Bound the Matrix waveform to 120 samples and preserve short peaks.
+export function voiceWaveform(levels: number[]) {
+  const count = Math.min(120, levels.length);
+  if (!count) return [0];
+  const peaks = Array<number>(count).fill(0);
+  levels.forEach((level, index) => {
+    const bin = Math.floor(index * count / levels.length);
+    peaks[bin] = Math.max(peaks[bin], level);
+  });
+  return peaks;
+}
 
 export function createVoiceRecorder(onError: (message: string) => void) {
   const [stage, setStage] = createSignal<VoiceStage>("idle");
@@ -44,14 +53,22 @@ export function createVoiceRecorder(onError: (message: string) => void) {
       return;
     }
     const chunks: Blob[] = [];
-    const recorder = new MediaRecorder(mic.stream, { mimeType: "audio/webm;codecs=opus" });
+    let recorder: MediaRecorder;
+    const type = MediaRecorder.isTypeSupported("audio/ogg;codecs=opus") ? "audio/ogg" : "audio/webm";
+    try {
+      recorder = new MediaRecorder(mic.stream, { mimeType: type + ";codecs=opus" });
+    } catch {
+      release();
+      onError("This browser cannot record Opus voice notes.");
+      return;
+    }
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = () => {
       const duration = (Date.now() - startedAt) / 1000;
       release();
-      const blob = new Blob(chunks, { type: "audio/webm" });
+      const blob = new Blob(chunks, { type });
       if (!keep || !blob.size) return setStage("idle");
-      setClip({ blob, url: URL.createObjectURL(blob), duration, name: `voice-${Date.now()}.webm` });
+      setClip({ blob, url: URL.createObjectURL(blob), duration, name: `voice-${Date.now()}.ogg` });
       setStage("review");
     };
 

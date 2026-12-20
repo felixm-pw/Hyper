@@ -89,6 +89,8 @@ export interface ClientApi {
   sendAttachment: (roomId: string, file: Blob, name: string, mime: string, opts?: {
     caption?: string;
     replyTo?: string;
+    /** Voice notes only. Duration in ms, normalised peaks in [0, 1]. */
+    voice?: { duration: number; waveform: number[] };
     size?: {
       width: number;
       height: number;

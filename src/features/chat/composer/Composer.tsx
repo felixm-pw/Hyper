@@ -12,7 +12,7 @@ import type { ReactionChoice } from "@/features/chat/messages/reactions";
 import { onClickOutside } from "@/utils/clickOutside";
 import { createExitable, PICKER_EXIT, PICKER_EXIT_OPTS } from "@/motion";
 import VoiceBar from "@/features/calls/VoiceBar";
-import { createVoiceRecorder } from "@/features/chat/composer/voiceRecorder";
+import { createVoiceRecorder, voiceWaveform } from "@/features/chat/composer/voiceRecorder";
 import { attachTitle, createAttachments, DropZone, loadUploadLimit } from "@/features/chat/composer/attachments";
 
 export default function Composer(props: {
@@ -211,11 +211,22 @@ export default function Composer(props: {
     else voice.discard();
   }
   async function sendVoice() {
-    const c = await voice.stop();
-    if (!c) return;
-    voice.done();
-    const ok = await upload(c.blob, c.name, "audio/webm");
-    if (!ok) props.onError("The voice note didn't send.");
+    if (uploading()) return;
+    const roomId = props.roomId;
+    setUploading(true);
+    try {
+      const c = await voice.stop();
+      if (!c) return;
+      const voiceInfo = { duration: Math.max(1, Math.round(c.duration * 1000)), waveform: voiceWaveform(voice.levels()) };
+      const file = c.blob.type === "audio/ogg" ? c.blob : await (await import("./oggVoice")).toOgg(c.blob);
+      if (voice.clip() !== c || props.roomId !== roomId) return;
+      await api.sendAttachment(roomId, file, c.name, file.type, { voice: voiceInfo });
+      if (voice.clip() === c) voice.done();
+    } catch (e) {
+      props.onError(errorText(e));
+    } finally {
+      setUploading(false);
+    }
   }
 
   return (
@@ -309,6 +320,7 @@ export default function Composer(props: {
         </div>
         <button
           class="icon voice-button"
+          disabled={uploading()}
           ref={micButton}
           classList={{ recording: voice.stage() === "recording" }}
           title={{ idle: "Record voice note", recording: "Stop recording", review: "Discard voice note" }[voice.stage()]}
@@ -320,7 +332,7 @@ export default function Composer(props: {
           class="icon primary"
           title={voiceOn() ? "Send voice note" : "Send"}
           onClick={() => (voiceOn() ? sendVoice() : send())}
-          disabled={!voiceOn() && !text().trim() && !pending().length}
+          disabled={voiceOn() ? uploading() : !text().trim() && !pending().length}
         >
           <Icon name="send" />
         </button>

@@ -15,6 +15,8 @@ search = bool(os.getenv("SEARCH"))
 links = bool(os.getenv("LINKS"))
 urls = ["https://x.com/example/status/123?s=46", "https://www.instagram.com/reel/example/?igsh=abc&next=1"]
 sent = []
+voice = bool(os.getenv("VOICE"))
+voice_uploads = []
 emojis = bool(os.getenv("EMOJIS"))
 avatars = bool(os.getenv("AVATARS"))
 peer = "@bob:example.test"
@@ -34,6 +36,10 @@ def matrix(route):
     path = urlparse(req.url).path
     data = {}
     status = 200
+    if voice and path.endswith("/upload") and "/media/" in path:
+        voice_uploads.append((req.headers.get("content-type"), req.post_data_buffer))
+        return route.fulfill(json={"content_uri":"mxc://example.test/note"},
+                             headers={"Access-Control-Allow-Origin":"*"})
     if links and req.url in urls:
         return route.fulfill(content_type="text/html", body="Mock destination")
     if (avatars or emojis or reliability) and "/media/download/" in path:
@@ -142,7 +148,9 @@ def matrix(route):
         data = {"errcode":"M_NOT_FOUND","error":"Not found"}
     route.fulfill(status=status,json=data,headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"*"})
 with sync_playwright() as pw:
-    browser = pw.firefox.launch() if os.getenv("FIREFOX") else pw.chromium.launch(executable_path=shutil.which("chromium"))
+    browser = pw.firefox.launch() if os.getenv("FIREFOX") else pw.chromium.launch(
+        executable_path=shutil.which("chromium"),
+        args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] if voice else [])
     context = browser.new_context(service_workers="block")
     context.route("https://**/*",matrix)
     csp = Path("dist-web/_headers").read_text().split("Content-Security-Policy: ")[1].splitlines()[0]
@@ -307,6 +315,30 @@ with sync_playwright() as pw:
                 html = sent[0]["formatted_body"]
                 assert '&lt;3 <img data-mx-emoticon src="mxc://example.test/local"' in html, html
                 assert "blob:" not in html
+        if voice:
+            page.get_by_title("Record voice note").click()
+            page.get_by_title("Stop recording").wait_for()
+            page.wait_for_timeout(1300)
+            page.get_by_title("Stop recording").click()
+            page.get_by_title("Discard voice note").wait_for()
+            with page.expect_request("**/send/m.room.*/**", timeout=10000):
+                page.get_by_title("Send voice note").click()
+            page.get_by_title("Record voice note").wait_for()
+            mime, audio = voice_uploads[-1]
+            note = sent[-1]
+            if encrypted:
+                assert "ciphertext" in note and not audio.startswith(b"OggS")
+            else:
+                assert mime == "audio/ogg" and audio.startswith(b"OggS") and b"OpusHead" in audio
+                assert note["msgtype"] == "m.audio" and note["body"].endswith(".ogg")
+                assert note["org.matrix.msc3245.voice"] == {}
+                details = note["org.matrix.msc1767.audio"]
+                assert 0 < details["duration"] == note["info"]["duration"]
+                assert note["info"]["mimetype"] == mime and note["info"]["size"] == len(audio)
+                assert 0 < len(details["waveform"]) <= 120 and all(0 <= x <= 1024 for x in details["waveform"])
+                if os.getenv("VOICE_OUTPUT"):
+                    Path(os.environ["VOICE_OUTPUT"]).write_bytes(audio)
+            print("Voice note upload passed")
         if os.getenv("APPEARANCE"):
             page.locator('[title="Settings"]').first.click()
             page.get_by_text("Appearance", exact=True).first.click()

@@ -471,7 +471,20 @@ pub(crate) async fn send_attachment(
             config.in_reply_to = Some(event_id);
         }
     }
-    if width.is_some() && height.is_some() {
+    if let Ok(raw) = header("x-voice") {
+        use matrix_sdk::attachment::{AttachmentInfo, BaseAudioInfo};
+        #[derive(serde::Deserialize)]
+        struct Voice {
+            duration: u64,
+            waveform: Vec<f32>,
+        }
+        let voice: Voice = serde_json::from_str(&raw).map_err(err)?;
+        config.info = Some(AttachmentInfo::Voice(BaseAudioInfo {
+            duration: Some(std::time::Duration::from_millis(voice.duration)),
+            waveform: Some(voice.waveform),
+            size: data.len().try_into().ok(),
+        }));
+    } else if width.is_some() && height.is_some() {
         use matrix_sdk::attachment::{AttachmentInfo, BaseImageInfo, BaseVideoInfo};
         if mime.type_() == mime::VIDEO {
             config.info = Some(AttachmentInfo::Video(BaseVideoInfo {

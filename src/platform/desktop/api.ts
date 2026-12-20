@@ -6,7 +6,7 @@ import type {
   RecoveryState, Room, RoomDetails, Server, Session, SevenTvImported,
   SevenTvPreview, SyncState, TimelinePatch, UserPreview, VerificationEvent,
 } from "@/types";
-import type { EmojiPackApi } from "../contracts";
+import type { ClientApi, EmojiPackApi } from "../contracts";
 
 export const api = {
   restoreSession: () => invoke<Session | null>("restore_session"),
@@ -105,10 +105,11 @@ export const api = {
     file: Blob,
     name: string,
     mime: string,
-    opts: { caption?: string; replyTo?: string; size?: { width: number; height: number } } = {},
+    opts: NonNullable<Parameters<ClientApi["sendAttachment"]>[4]> = {},
   ) => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const headers: Record<string, string> = { "x-room-id": roomId, "x-file-name": encodeURIComponent(name), "x-mime": mime };
+    if (opts.voice) headers["x-voice"] = JSON.stringify(opts.voice);
     if (opts.caption) headers["x-caption"] = encodeURIComponent(opts.caption);
     if (opts.replyTo) headers["x-reply"] = opts.replyTo;
     if (opts.size) {
