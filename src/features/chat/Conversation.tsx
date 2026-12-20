@@ -2,6 +2,8 @@ import { createSignal, For, Show } from "solid-js";
 import { api, openUrl } from "@/platform";
 import type { Emoji, Item, Room } from "@/types";
 import { errorText } from "@/utils/errorText";
+import SearchPanel from "./SearchPanel";
+import { reducedMotion } from "@/motion";
 import Composer from "./composer/Composer";
 import Message, { continues, DayDivider, startsDay } from "./messages/Message";
 import type { createRoomDrafts } from "./composer/roomDrafts";
@@ -22,6 +24,9 @@ export function createMessageActions() {
 }
 
 interface ConversationProps {
+  search: "open" | "closing" | null;
+  closeSearch: () => void;
+  searchGone: () => void;
   room: Room;
   userId: string;
   emojis: Emoji[];
@@ -45,9 +50,12 @@ export default function Conversation(props: ConversationProps) {
    *  further back than what's loaded. */
   function jumpTo(target: string) {
     const it = items.find((i) => i.target === target);
+    revealMessage(it);
+  }
+  function revealMessage(it?: Item) {
     const el = it && scroller?.querySelector<HTMLElement>(`[data-id="${CSS.escape(it.id)}"]`);
     if (!el) return setError("The original message is further back in the chat: scroll up to load it.");
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.scrollIntoView({ block: "center", behavior: reducedMotion() ? "instant" : "smooth" });
     el.classList.remove("flash");
     void el.offsetWidth;
     el.classList.add("flash");
@@ -139,6 +147,17 @@ export default function Conversation(props: ConversationProps) {
           </For>
         </div>
       </div>
+      <Show when={props.search}>
+        <SearchPanel
+          open={props.search === "open"}
+          onClose={props.closeSearch}
+          onGone={props.searchGone}
+          items={items}
+          canLoadOlder={!atStart()}
+          loadOlder={older}
+          onSelect={revealMessage}
+        />
+      </Show>
       <Show when={props.error}>
         <p class="error pad">{props.error}</p>
       </Show>

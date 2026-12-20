@@ -1,0 +1,16 @@
+.chat-search > input { margin: 10px 16px 0; min-width: 0; }
+.search-results { transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.search-results.pending { opacity: 0; transform: translateY(4px); transition-duration: 110ms; }
+.search-results p { margin: 0 4px 12px; font-size: 13px; }
+.search-hit {
+  display: block; width: 100%; margin-bottom: 6px; padding: 12px; text-align: left;
+  background: var(--panel-2); border: none; border-radius: 12px; color: var(--text);
+  overflow-wrap: anywhere; line-height: 1.45;
+  animation: fx-rise var(--dur) var(--ease-out) backwards;
+  transition: background-color var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
+}
+.search-hit:hover, .search-hit:focus-visible { background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); }
+.search-hit > span { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+.search-hit strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-hit time { flex: none; font-size: 11px; color: var(--muted); }
+.search-hit mark { background: var(--accent); color: var(--accent-text); border-radius: 3px; }

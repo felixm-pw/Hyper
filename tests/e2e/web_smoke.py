@@ -3,7 +3,7 @@ import os
 import shutil
 from urllib.parse import urlparse
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 # Run VERIFY_STATUS=1 with dev:web to simulate delayed SDK events on a real client.
 verify_status = bool(os.getenv("VERIFY_STATUS"))
@@ -11,6 +11,7 @@ host = "http://localhost:1421/" if verify_status else "http://localhost:4173/"
 me = "@alice:example.test"
 rid = "!room:example.test"
 encrypted=bool(os.getenv("ENCRYPTED"))
+search = bool(os.getenv("SEARCH"))
 links = bool(os.getenv("LINKS"))
 urls = ["https://x.com/example/status/123?s=46", "https://www.instagram.com/reel/example/?igsh=abc&next=1"]
 sent = []
@@ -119,6 +120,10 @@ def matrix(route):
         history_requests.append(path)
         if reliability and len(history_requests) == 1:
             status, data = 403, {"errcode":"M_FORBIDDEN","error":"History unavailable"}
+        elif search and reliability:
+            old = dict(event("m.room.message", {"msgtype":"m.text","body":"Archived conversation"}),
+                       event_id="$archived", room_id=rid, origin_server_ts=1600000000000)
+            data = {"chunk":[old]}
         else:
             data = {"chunk":[]}
     elif path.endswith("/filter"):
@@ -175,12 +180,52 @@ with sync_playwright() as pw:
             page.wait_for_function("""() => document.querySelector('img[alt="photo.png"]')?.naturalWidth > 0""",timeout=6500)
             assert downloads.count("photo") == 2, downloads
             assert len(history_requests) == 1, history_requests
-            page.get_by_text("Load older messages", exact=True).click()
+            if search:
+                page.locator("[data-search-toggle]").click()
+                page.get_by_role("searchbox", name="Search this chat").fill("Archived")
+                page.get_by_text("Search older messages", exact=True).click()
+                page.locator(".search-hit").filter(has_text="Archived conversation").click(timeout=8000)
+                page.locator(".chat-search").wait_for(state="detached")
+            else:
+                page.get_by_text("Load older messages", exact=True).click()
             page.get_by_text("This is the start of your conversation.", exact=True).wait_for()
             assert len(history_requests) == 2, history_requests
         deleted = page.locator(".msg.deleted").get_by_text("Message deleted",exact=True)
         if encrypted:
             deleted.first.wait_for(timeout=8000)
+        if search:
+            toggle_search = page.get_by_role("button", name="Search messages", exact=True)
+            toggle_search.click()
+            panel = page.locator(".chat-search")
+            field = panel.get_by_role("searchbox")
+            field.fill("message deleted" if encrypted else "[.*")
+            panel.get_by_text("No matches", exact=False).wait_for(timeout=3000)
+            field.fill("mAtRiX")
+            hit = panel.locator(".search-hit")
+            assert hit.locator("mark").inner_text(timeout=3000) == "Matrix"
+            hit.click()
+            panel.wait_for(state="detached", timeout=3000)
+            page.locator(".msg.flash").filter(has_text="Hello from Matrix").wait_for(timeout=3000)
+            toggle_search.click()
+            field.fill("Hello from")
+            field.press("Enter")
+            panel.wait_for(state="detached", timeout=3000)
+            toggle_search.click()
+            field.wait_for()
+            page.keyboard.press("Escape")
+            panel.wait_for(state="detached", timeout=3000)
+            toggle_search.click()
+            page.evaluate("""() => {
+                const toggle = document.querySelector('[data-search-toggle]');
+                toggle.click();
+                toggle.click();
+            }""")
+            page.wait_for_timeout(500)
+            assert field.is_visible()
+            page.locator("[data-media-toggle]").click()
+            panel.wait_for(state="detached", timeout=3000)
+            page.locator("[data-media-toggle]").click()
+            print("Search filtering, jump, Escape, rapid reopen and Media switch passed")
         if avatars:
             toggle = page.locator("[data-room-settings-toggle]").first
             toggle.click()
@@ -269,7 +314,7 @@ with sync_playwright() as pw:
         page.reload()
         page.get_by_text("Test chat",exact=True).first.wait_for()
         page.get_by_text("Test chat",exact=True).first.click()
-        page.wait_for_function("document.querySelector('textarea')?.value==='draft stays local'")
+        expect(page.locator("textarea").first).to_have_value("draft stays local", timeout=20000)
         other = context.new_page()
         other.goto(host)
         other.get_by_text("Hyper is open in another tab",exact=False).first.wait_for()

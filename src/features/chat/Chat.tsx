@@ -69,6 +69,8 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   const [backupHidden, setBackupHidden] = createSignal(false);
   // The verify bar's ×: hidden until Hyper next starts.
   const [verifyHidden, setVerifyHidden] = createSignal(false);
+  const [search, setSearch] = createSignal<"open" | "closing" | null>(null);
+  const closeSearch = () => { if (search() === "open") setSearch("closing"); };
   const [mediaOpen, setMediaOpen] = createSignal(false);
   // Still on screen: stays true while the panel slides away after closing.
   const [mediaShown, setMediaShown] = createSignal(false);
@@ -79,6 +81,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   const [serverSetOpen, setServerSetOpen] = createSignal(false);
   const [serverSetShown, setServerSetShown] = createSignal(false);
   const closePanels = () => {
+    setSearch(null);
     setMediaOpen(false); setMediaShown(false);
     setChatSetOpen(false); setChatSetShown(false);
     setServerSetOpen(false); setServerSetShown(false);
@@ -718,9 +721,20 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                   <Show when={room.channel !== "text"}>
                     <CallButton roomId={room.id} voice={room.channel === "voice"} />
                   </Show>
+                  <button class="icon glass" title="Search messages" aria-label="Search messages"
+                    data-search-toggle aria-pressed={search() === "open"} onClick={() => {
+                      if (search() === "open") return closeSearch();
+                      setMediaOpen(false);
+                      setChatSetOpen(false);
+                      setServerSetOpen(false);
+                      setSearch("open");
+                    }}>
+                    <Icon name="search" />
+                  </button>
                   <button class="icon glass" title="Media" data-media-toggle aria-pressed={mediaOpen()} onClick={() => {
                     setMediaOpen(!mediaOpen());
                     if (mediaOpen()) {
+                      closeSearch();
                       setMediaShown(true);
                       setChatSetOpen(false);
                     }
@@ -736,6 +750,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                       onClick={() => {
                         setChatSetOpen(!chatSetOpen());
                         if (chatSetOpen()) {
+                          closeSearch();
                           setChatSetShown(true);
                           setMediaOpen(false);
                           setServerSetOpen(false);
@@ -753,6 +768,9 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
               />
               <div class="room-body">
               <Conversation
+                search={search()}
+                closeSearch={closeSearch}
+                searchGone={() => setSearch(null)}
                 room={room}
                 userId={profile().userId}
                 emojis={emojis()}

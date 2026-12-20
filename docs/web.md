@@ -67,7 +67,7 @@ With the production preview running, install Python Playwright and Chromium on P
 ```sh
 python tests/e2e/web_smoke.py
 ENCRYPTED=1 AVATARS=1 EMOJIS=1 python tests/e2e/web_smoke.py
-APPEARANCE=1 RELIABILITY=1 python tests/e2e/web_smoke.py
+SEARCH=1 APPEARANCE=1 RELIABILITY=1 python tests/e2e/web_smoke.py
 python tests/e2e/web_shell.py
 python tests/e2e/web_login.py
 ```

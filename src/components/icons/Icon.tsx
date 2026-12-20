@@ -7,6 +7,7 @@ import attachment from "remixicon/icons/Editor/attachment-2.svg?raw";
 import mic from "remixicon/icons/Media/mic-line.svg?raw";
 import stop from "remixicon/icons/Media/stop-fill.svg?raw";
 import send from "remixicon/icons/Business/send-plane-2-fill.svg?raw";
+import search from "remixicon/icons/System/search-line.svg?raw";
 import gallery from "remixicon/icons/Media/gallery-line.svg?raw";
 import close from "remixicon/icons/System/close-line.svg?raw";
 import link from "remixicon/icons/Editor/link-m.svg?raw";
@@ -62,7 +63,7 @@ import code from "remixicon/icons/Development/code-line.svg?raw";
 import reply from "remixicon/icons/Business/reply-line.svg?raw";
 
 const icons = {
-  emotion, attachment, mic, stop, send, gallery, close, link, voice, file,
+  emotion, attachment, mic, stop, send, search, gallery, close, link, voice, file,
   settings, user, shield, key, eye, folder, chevronRight, chatNew, flag, video, videoOff, share, fullscreen, fullscreenExit, devices, palette, info, copy, check, logout, imageAdd, trash,
   github, star, fork, youtube, play, phone, userAdd, pause, edit, volume, chats, hashtag,
   micOff, headphone, add, code, reply, bell, bellOff, download, filePdf, fileGeneric, fileZip, fileText, external, upload,
