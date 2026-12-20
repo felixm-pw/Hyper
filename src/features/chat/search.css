@@ -14,3 +14,16 @@
 .search-hit strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-hit time { flex: none; font-size: 11px; color: var(--muted); }
 .search-hit mark { background: var(--accent); color: var(--accent-text); border-radius: 3px; }
+
+/* Keep outgoing messages visible beside the results, including during jumps. */
+.room-body { --search-width: min(440px, 46%); transition: padding-right var(--dur-slow) var(--ease-out); }
+.room-body.search-open { padding-right: var(--search-width); }
+.media-panel.chat-search { width: var(--search-width); }
+.search-hit[aria-current="true"] { box-shadow: inset 3px 0 var(--accent); background: var(--tint-panel); }
+.search-progress {
+  flex: none; overflow: hidden; max-height: 0; opacity: 0;
+  transition: max-height var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out);
+}
+.search-progress.active { max-height: 80px; opacity: 1; }
+.search-progress .loading-note { padding: 14px 18px; font-size: 13px; }
+.search-progress:not(.active) .sync-spinner { animation-play-state: paused; }

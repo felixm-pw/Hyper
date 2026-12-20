@@ -103,3 +103,18 @@ audio { height: 36px; }
   content-visibility: auto;
   contain-intrinsic-size: auto var(--row-width) auto var(--row-height);
 }
+
+/* Float above the composer without changing the timeline's scroll height. */
+.latest-anchor { position: relative; flex: 0 0 0; display: flex; justify-content: center; }
+.jump-latest {
+  position: absolute; bottom: 14px; z-index: 2; display: inline-flex; align-items: center;
+  gap: 6px; padding: 8px 15px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: var(--panel-2); box-shadow: 0 4px 18px rgb(0 0 0 / 32%);
+  opacity: 0; visibility: hidden; transform: translateY(8px) scale(.96);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out), visibility 0s var(--dur);
+}
+.jump-latest .ri { color: var(--accent-bright); width: 16px; height: 16px; }
+.timeline:not(.at-bottom) + .latest-anchor .jump-latest {
+  visibility: visible; opacity: 1; transform: none; transition-delay: 0s;
+}

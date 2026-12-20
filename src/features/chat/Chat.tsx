@@ -766,7 +766,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                 room={room}
                 me={{ id: profile().userId, userId: profile().userId, name: profile().displayName ?? profile().userId, avatar: profile().avatar }}
               />
-              <div class="room-body">
+              <div class="room-body" classList={{ "search-open": search() === "open" }}>
               <Conversation
                 search={search()}
                 closeSearch={closeSearch}
@@ -787,7 +787,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                   onGone={() => setMediaShown(false)}
                   items={items}
                   canLoadOlder={!atStart()}
-                  onLoadOlder={older}
+                  onLoadOlder={async () => { await older(); }}
                   onOpenLink={(url) => openUrl(url)}
                   avatarOf={(u) => (u === current()?.userId ? current()?.avatar : undefined)}
                   onClose={() => setMediaOpen(false)}

@@ -152,8 +152,10 @@ export function createTimeline({ current, markRead, setError }: TimelineOptions)
     const seq = openSeq;
     try {
       await older();
+      return seq === openSeq && !atStart();
     } catch (e) {
       if (seq === openSeq) setError(errorText(e));
+      return false;
     }
   }
 

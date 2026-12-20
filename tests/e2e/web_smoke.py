@@ -72,6 +72,10 @@ def matrix(route):
             state.append(event("m.room.encryption",{"algorithm":"m.megolm.v1.aes-sha2"},""))
         message = event("m.room.message",{"msgtype":"m.text","body":"Hello from Matrix","format":"org.matrix.custom.html","formatted_body":"<b>untrusted</b>"})
         data = {"next_batch":"one","rooms":{"join":{rid:{"state":{"events":state},"timeline":{"events":[message],"limited":False}}}}}
+        if search and not reliability:
+            data["rooms"]["join"][rid]["timeline"]["events"].extend(
+                dict(event("m.room.message", {"msgtype":"m.text","body":f"Later message {i}"}),
+                     event_id=f"$later{i}", origin_server_ts=1700000000001+i) for i in range(60))
         if links:
             data["rooms"]["join"][rid]["timeline"]["events"].append(dict(event("m.room.message", {
                 "msgtype":"m.text", "body":f"{urls[0]}\nSee ({urls[1]}). javascript:alert(1) <img src=x>",
@@ -121,9 +125,12 @@ def matrix(route):
         if reliability and len(history_requests) == 1:
             status, data = 403, {"errcode":"M_FORBIDDEN","error":"History unavailable"}
         elif search and reliability:
-            old = dict(event("m.room.message", {"msgtype":"m.text","body":"Archived conversation"}),
-                       event_id="$archived", room_id=rid, origin_server_ts=1600000000000)
+            n = len(history_requests)
+            old = dict(event("m.room.message", {"msgtype":"m.text","body":f"Archived conversation {n}"}),
+                       event_id=f"$archived{n}", room_id=rid, origin_server_ts=1600000000000-n)
             data = {"chunk":[old]}
+            if n < 5:
+                data["end"] = f"page{n}"
         else:
             data = {"chunk":[]}
     elif path.endswith("/filter"):
@@ -184,12 +191,19 @@ with sync_playwright() as pw:
                 page.locator("[data-search-toggle]").click()
                 page.get_by_role("searchbox", name="Search this chat").fill("Archived")
                 page.get_by_text("Search older messages", exact=True).click()
-                page.locator(".search-hit").filter(has_text="Archived conversation").click(timeout=8000)
+                page.locator(".search-progress.active .sync-spinner").wait_for(timeout=3000)
+                expect(page.locator(".search-hit")).to_have_count(4, timeout=10000)
+                for n in [5, 2]:
+                    label = f"Archived conversation {n}"
+                    page.locator(".search-hit").filter(has_text=label).click()
+                    expect(page.locator(".msg.flash")).to_contain_text(label)
+                    expect(page.locator(".search-hit[aria-current=true]")).to_contain_text(label)
+                page.get_by_label("Close search").click()
                 page.locator(".chat-search").wait_for(state="detached")
             else:
                 page.get_by_text("Load older messages", exact=True).click()
             page.get_by_text("This is the start of your conversation.", exact=True).wait_for()
-            assert len(history_requests) == 2, history_requests
+            assert len(history_requests) == (5 if search else 2), history_requests
         deleted = page.locator(".msg.deleted").get_by_text("Message deleted",exact=True)
         if encrypted:
             deleted.first.wait_for(timeout=8000)
@@ -204,14 +218,20 @@ with sync_playwright() as pw:
             hit = panel.locator(".search-hit")
             assert hit.locator("mark").inner_text(timeout=3000) == "Matrix"
             hit.click()
-            panel.wait_for(state="detached", timeout=3000)
-            page.locator(".msg.flash").filter(has_text="Hello from Matrix").wait_for(timeout=3000)
-            toggle_search.click()
+            expect(field).to_have_value("mAtRiX")
+            flash = page.locator(".msg.flash").filter(has_text="Hello from Matrix")
+            flash.wait_for(timeout=3000)
+            assert flash.locator(".body").evaluate("el => getComputedStyle(el).animationDuration") == "2.5s"
+            assert flash.bounding_box()["x"] + flash.bounding_box()["width"] <= panel.bounding_box()["x"] + 1
+            if not reliability:
+                jump = page.get_by_role("button", name="Jump to latest")
+                jump.click(timeout=5000)
+                expect(jump).to_be_hidden()
+                expect(field).to_have_value("mAtRiX")
+                expect(page.locator(".timeline .msg").last).to_be_in_viewport()
             field.fill("Hello from")
             field.press("Enter")
-            panel.wait_for(state="detached", timeout=3000)
-            toggle_search.click()
-            field.wait_for()
+            expect(panel.locator(".search-hit[aria-current=true]")).to_be_visible()
             page.keyboard.press("Escape")
             panel.wait_for(state="detached", timeout=3000)
             toggle_search.click()

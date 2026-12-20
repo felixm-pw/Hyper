@@ -2,6 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { api, openUrl } from "@/platform";
 import type { Emoji, Item, Room } from "@/types";
 import { errorText } from "@/utils/errorText";
+import Icon from "@/components/icons/Icon";
 import SearchPanel from "./SearchPanel";
 import { reducedMotion } from "@/motion";
 import Composer from "./composer/Composer";
@@ -56,7 +57,7 @@ export default function Conversation(props: ConversationProps) {
     const el = it && scroller?.querySelector<HTMLElement>(`[data-id="${CSS.escape(it.id)}"]`);
     if (!el) return setError("The original message is further back in the chat: scroll up to load it.");
     el.scrollIntoView({ block: "center", behavior: reducedMotion() ? "instant" : "smooth" });
-    el.classList.remove("flash");
+    scroller?.querySelector(".msg.flash")?.classList.remove("flash");
     void el.offsetWidth;
     el.classList.add("flash");
   }
@@ -146,6 +147,14 @@ export default function Conversation(props: ConversationProps) {
             )}
           </For>
         </div>
+      </div>
+      <div class="latest-anchor">
+        <button class="jump-latest" onClick={() => {
+          if (!scroller) return;
+          scroller.scrollTo({ top: scroller.scrollHeight, behavior: reducedMotion() ? "instant" : "smooth" });
+        }}>
+          <Icon name="arrowDown" /> Jump to latest
+        </button>
       </div>
       <Show when={props.search}>
         <SearchPanel

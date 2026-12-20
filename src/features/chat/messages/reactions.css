@@ -67,7 +67,7 @@
 .reply-quote strong { flex: none; color: var(--reply-c, var(--text)); font-weight: 600; }
 .reply-quote-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the message you jumped to, briefly */
-.msg.flash .body { animation: msg-flash 1.4s ease-out; }
+.msg.flash .body { animation: msg-flash 2.5s ease-out; }
 
 /* the composer while replying: who you're answering, above the box */
 .composer-reply {
