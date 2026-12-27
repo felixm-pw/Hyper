@@ -48,6 +48,12 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 [profile.dev.package."*"]
 opt-level = 2
 
+# MSVC can fail with D8050 while writing /Z7 debug records for AWS-LC's
+# native sources. Keep Hyper debuggable and skip symbols only for this crate.
+[profile.dev.package.aws-lc-sys]
+opt-level = 2
+debug = false
+
 [profile.release]
 opt-level = "s"
 lto = true
