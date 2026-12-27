@@ -339,6 +339,7 @@ async fn upload(client: &Client, e: &Emote) -> Result<emoji::NewImage, String> {
     let uploaded = client.media().upload(&mime, bytes, None).await.map_err(|e| e.to_string())?;
     Ok(emoji::NewImage {
         sticker_pack: None,
+        emoji_pack: None,
         mxc: uploaded.content_uri.to_string(),
         mime: e.mime.clone(),
         size,

@@ -68,6 +68,7 @@ pub(crate) async fn emoji_add(
         &shortcode,
         emoji::NewImage {
             sticker_pack: None,
+            emoji_pack: None,
             mxc: uploaded.content_uri.to_string(),
             mime: mime_text,
             size,
@@ -174,6 +175,8 @@ pub(crate) async fn upload_sticker(
 pub(crate) struct SavedSticker {
     #[serde(rename = "stickerPack")]
     sticker_pack: Option<String>,
+    #[serde(rename = "emojiPack")]
+    emoji_pack: Option<String>,
     shortcode: String,
     mxc: String,
     source: String,
@@ -201,6 +204,7 @@ pub(crate) async fn save_stickers(
                 s.shortcode,
                 emoji::NewImage {
                     sticker_pack: s.sticker_pack,
+                    emoji_pack: s.emoji_pack,
                     mxc: s.mxc,
                     mime: s.info.mimetype,
                     size: s.info.size,

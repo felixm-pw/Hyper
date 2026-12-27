@@ -35,6 +35,8 @@ pub struct Emoji {
     pub mxc: String,
     pub url: String,
     pub pack: String,
+    /// Set when it came from a Custom Pack.
+    pub pack_id: Option<String>,
 }
 
 pub async fn load(client: &Client) -> Vec<Emoji> {
@@ -98,6 +100,7 @@ pub struct PackImage {
     pub sticker_only: bool,
     pub sticker: bool,
     pub sticker_pack: Option<String>,
+    pub emoji_pack: Option<String>,
     pub source: Option<String>,
     pub info: Option<Value>,
 }
@@ -124,6 +127,7 @@ fn pack_images(content: &Value) -> Vec<PackImage> {
                 sticker_only: sticker && !usage.is_some_and(|u| u.iter().any(|x| x == "emoticon")),
                 sticker,
                 sticker_pack: image.get(STICKER_PACK).and_then(Value::as_str).map(str::to_owned),
+                emoji_pack: image.get(EMOJI_PACK).and_then(Value::as_str).map(str::to_owned),
                 source: image.get(SOURCE_FIELD).and_then(Value::as_str).map(str::to_owned),
                 info: image.get("info").cloned(),
             })
@@ -190,6 +194,8 @@ const STICKER_PACK: &str = "net.hyperchat.sticker_pack";
 
 pub struct NewImage {
     pub sticker_pack: Option<String>,
+    /// The Custom Pack it's from, by name.
+    pub emoji_pack: Option<String>,
     pub mxc: String,
     pub mime: String,
     pub size: usize,
@@ -202,15 +208,19 @@ pub struct NewImage {
 /// Field on a pack image recording where it was imported from. Other clients
 /// ignore unknown fields.
 pub const SOURCE_FIELD: &str = "net.hyperchat.source";
-/// Packs added from Settings → Custom Packs: their images' source is
-/// "<id>:<name>". Keep in step with src/features/emoji/packNames.ts.
-const CUSTOM_PACKS: [(&str, &str); 3] =
+/// Display name of the Custom Pack an image was added from.
+const EMOJI_PACK: &str = "net.hyperchat.emoji_pack";
+/// Packs from before the name was saved with each image.
+const EARLY_PACKS: [(&str, &str); 3] =
     [("wechat", "WeChat"), ("msn", "MSN Messenger"), ("yahoo", "Yahoo Messenger")];
 
-/// The custom pack (id, name) an image came from, if any.
-fn custom_pack(source: Option<&str>) -> Option<(&'static str, &'static str)> {
-    let (id, _) = source?.split_once(':')?;
-    CUSTOM_PACKS.into_iter().find(|(known, _)| *known == id)
+/// The Custom Pack (id, name) an image came from, if any. The id is the part
+/// of its source before the colon. Keep in step with packNames.ts.
+fn custom_pack(image: &Value) -> Option<(&str, &str)> {
+    let (id, _) = image[SOURCE_FIELD].as_str()?.split_once(':').filter(|(id, _)| !id.is_empty())?;
+    let saved = image[EMOJI_PACK].as_str().filter(|name| !name.is_empty());
+    let name = saved.or_else(|| EARLY_PACKS.iter().find(|(known, _)| *known == id).map(|(_, name)| *name))?;
+    Some((id, name))
 }
 
 /// Add an uploaded image to your pack. A taken shortcode gets a number
@@ -266,7 +276,8 @@ pub async fn add_many(client: &Client, new: Vec<(String, NewImage)>) -> Result<V
             if let Some(name) = image.sticker_pack {
                 entry[STICKER_PACK] = name.into();
                 entry["usage"] = serde_json::json!(["sticker"]);
-            } else if custom_pack(image.source.as_deref()).is_some() {
+            } else if let Some(name) = image.emoji_pack {
+                entry[EMOJI_PACK] = name.into();
                 entry["usage"] = serde_json::json!(["emoticon"]);
             }
             if let Some(source) = image.source {
@@ -339,11 +350,13 @@ fn add_pack(content: &Value, fallback: &str, out: &mut Vec<Emoji>, seen: &mut Ha
         let Some(mxc) = image.get("url").and_then(Value::as_str) else { continue };
         let Some(url) = media::plain_url(mxc) else { continue };
         if seen.insert(shortcode.clone()) {
+            let custom = custom_pack(image);
             out.push(Emoji {
                 shortcode: shortcode.clone(),
                 mxc: mxc.to_owned(),
                 url,
-                pack: custom_pack(image[SOURCE_FIELD].as_str()).map_or(pack_name, |(_, name)| name).to_owned(),
+                pack: custom.map_or(pack_name, |(_, name)| name).to_owned(),
+                pack_id: custom.map(|(id, _)| id.to_owned()),
             });
         }
     }
@@ -406,6 +419,7 @@ mod tests {
             mxc: "mxc://example.org/abc".into(),
             url: String::new(),
             pack: "p".into(),
+            pack_id: None,
         }]
     }
 
@@ -420,12 +434,13 @@ mod tests {
 
     #[test]
     fn tells_custom_packs_apart() {
-        assert_eq!(custom_pack(Some("msn:smile")), Some(("msn", "MSN Messenger")));
-        assert_eq!(custom_pack(Some("wechat:smile")), Some(("wechat", "WeChat")));
-        assert_eq!(custom_pack(Some("yahoo:happy")), Some(("yahoo", "Yahoo Messenger")));
-        assert_eq!(custom_pack(Some("7tv:abc")), None);
-        assert_eq!(custom_pack(Some("msn")), None);
-        assert_eq!(custom_pack(None), None);
+        let image = |source: &str| serde_json::json!({ SOURCE_FIELD: source });
+        assert_eq!(custom_pack(&image("msn:smile")), Some(("msn", "MSN Messenger")));
+        assert_eq!(custom_pack(&image("7tv:abc")), None);
+        assert_eq!(custom_pack(&image("msn")), None);
+        assert_eq!(custom_pack(&serde_json::json!({})), None);
+        let named = serde_json::json!({ SOURCE_FIELD: "skype:cake", EMOJI_PACK: "Skype" });
+        assert_eq!(custom_pack(&named), Some(("skype", "Skype")));
     }
 
     #[test]
@@ -517,7 +532,7 @@ pub async fn remove_stickers(client: &Client, entries: Vec<StickerRef>) -> Resul
 pub async fn remove_custom_pack(client: &Client, id: &str) -> Result<(), String> {
     edit_account(client, USER_PACK, |pack| {
         images_mut(pack).retain(|_, image| {
-            custom_pack(image[SOURCE_FIELD].as_str()).is_none_or(|(pack, _)| pack != id)
+            custom_pack(image).is_none_or(|(pack, _)| pack != id)
         });
         Ok(())
     }).await

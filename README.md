@@ -214,6 +214,5 @@ See the [deployment guide](docs/web.md#cloudflare-pages) for header checks, brow
 - [Tauri](https://tauri.app) (MIT / Apache-2.0) and [SolidJS](https://www.solidjs.com) (MIT)
 - [LiveKit](https://livekit.io) (Apache-2.0): calls
 - [Remix Icon](https://remixicon.com) (Apache-2.0): icons
-- [Sebastian Wallroth](https://commons.wikimedia.org/wiki/File:MSN_messenger_icon.png) (public domain): MSN Messenger logo
-- [KDE Kopete](https://github.com/KDE/kopete) (GPL / LGPL): Yahoo Messenger icon
+- [old-emoji-archive](https://github.com/felixm-pw/old-emoji-archive): WeChat, MSN Messenger and Yahoo Messenger emoji and logos, credited there
 - Quicksand by Andrew Paglinawan (SIL OFL 1.1): welcome screen font

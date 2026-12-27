@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob: http://media.localhost media://localhost https://cdn.7tv.app https://avatars.githubusercontent.com https://i.ytimg.com; media-src 'self' blob: http://media.localhost media://localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://api.github.com https://www.youtube.com wss: https:; worker-src 'self' blob:; frame-src https://www.youtube.com"
+      "csp": "default-src 'self'; img-src 'self' data: blob: http://media.localhost media://localhost https://cdn.7tv.app https://raw.githubusercontent.com https://avatars.githubusercontent.com https://i.ytimg.com; media-src 'self' blob: http://media.localhost media://localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://api.github.com https://www.youtube.com wss: https:; worker-src 'self' blob:; frame-src https://www.youtube.com"
     }
   },
   "bundle": {

@@ -1,14 +1,15 @@
 import { escapeEmojiText, messageHtml, substituteEmoji } from "@/utils/emoji";
 import { Parser } from "htmlparser2";
 import { MatrixError, Method, MsgType } from "matrix-js-sdk";
-import { PACK_NAMES, packOf } from "@/features/emoji/packNames";
+import { customPack } from "@/features/emoji/packNames";
 import { client } from "./session";
 import { cachedImage, download, upload } from "./media";
-import type { PackId, Packs, SavedSticker, StickerRef, StickerUpload } from "@/types";
+import type { Packs, SavedSticker, StickerRef, StickerUpload } from "@/types";
 type Image = {
   url: string;
   usage?: string[];
   "net.hyperchat.sticker_pack"?: string;
+  "net.hyperchat.emoji_pack"?: string;
   "net.hyperchat.source"?: string;
   info?: { w?: number; h?: number; mimetype: string; size: number };
 };
@@ -39,6 +40,7 @@ function packImages(pack: Pack): Packs {
     return [{
       shortcode, mxc: image.url, url: "", stickerOnly, sticker,
       stickerPack: image["net.hyperchat.sticker_pack"], info: image.info, source: image["net.hyperchat.source"],
+      emojiPack: image["net.hyperchat.emoji_pack"],
     }];
   });
   return { images };
@@ -86,17 +88,17 @@ function findStickers(images: Map<string, Image>, inherited: string[] | undefine
 }
 export const personal = {
   uploadSticker: ({ file, shortcode }: StickerUpload) => upload(file, shortcode),
-  removeCustomPack(id: PackId) {
+  removeCustomPack(id: string) {
     return update(images => {
       for (const [name, image] of images) {
-        if (packOf(image["net.hyperchat.source"]) === id) images.delete(name);
+        if (customPack({ source: image["net.hyperchat.source"], emojiPack: image["net.hyperchat.emoji_pack"] })?.id === id) images.delete(name);
       }
     });
   },
   saveStickers(stickers: SavedSticker[]) {
     return update(images => {
       const sources = new Set([...images.values()].map(image => image["net.hyperchat.source"]));
-      for (const { shortcode, source, info, mxc, stickerPack } of stickers) {
+      for (const { shortcode, source, info, mxc, stickerPack, emojiPack } of stickers) {
         if (sources.has(source)) continue;
         if (source.startsWith("signal:")) {
           const digest = source.split(":").slice(2).join(":");
@@ -111,7 +113,7 @@ export const personal = {
         }
         let name = shortcode;
         for (let i = 2; images.has(name); i++) name = shortcode + "_" + i;
-        images.set(name, { url: mxc, info, usage: [stickerPack ? "sticker" : "emoticon"], "net.hyperchat.sticker_pack": stickerPack, "net.hyperchat.source": source });
+        images.set(name, { url: mxc, info, usage: [stickerPack ? "sticker" : "emoticon"], "net.hyperchat.sticker_pack": stickerPack, "net.hyperchat.emoji_pack": emojiPack, "net.hyperchat.source": source });
         sources.add(source);
       }
     });
@@ -154,8 +156,8 @@ export async function listEmojis() {
   const images = packImages(await read()).images.filter(i => !i.stickerOnly);
   const emojis = (await Promise.all(images.map(async image => {
     const url = await download(image.mxc);
-    const pack = packOf(image.source);
-    return url ? { ...image, url, pack: pack ? PACK_NAMES[pack] : "Personal" } : null;
+    const pack = customPack(image);
+    return url ? { ...image, url, pack: pack?.name ?? "Personal", packId: pack?.id } : null;
   }))).filter(i => i !== null);
   packs.set(owner, new Map(emojis.map((e) => [e.shortcode, e.mxc])));
   return emojis;

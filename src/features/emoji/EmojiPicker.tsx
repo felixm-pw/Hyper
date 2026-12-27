@@ -6,17 +6,22 @@
 import { api } from "@/platform";
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
 import type { Emoji } from "@/types";
-import { PACK_NAMES } from "./packNames";
 import { closeContextMenu, openContextMenu } from "@/components/overlays/ContextMenu";
 import { COMMON_EMOJI, customChoice, quickReactions, setFavourite, type ReactionChoice } from "@/features/chat/messages/reactions";
 
-const packs: string[] = Object.values(PACK_NAMES);
-
 export default function EmojiPicker(props: { emojis: Emoji[]; onPick: (choice: ReactionChoice) => void }) {
-  const sections = createMemo(() => [
-    { name: "Custom", images: props.emojis.filter(e => !packs.includes(e.pack)) },
-    ...packs.map(name => ({ name, images: props.emojis.filter(e => e.pack === name) })),
-  ].filter(section => section.images.length));
+  // Each Custom Pack gets its own section, after everything else you have.
+  const sections = createMemo(() => {
+    const custom: Emoji[] = [];
+    const packs = new Map<string, { name: string; images: Emoji[] }>();
+    for (const emoji of props.emojis) {
+      if (!emoji.packId) custom.push(emoji);
+      else if (packs.has(emoji.packId)) packs.get(emoji.packId)!.images.push(emoji);
+      else packs.set(emoji.packId, { name: emoji.pack, images: [emoji] });
+    }
+    return [{ name: "Custom", images: custom }, ...[...packs.values()].sort((a, b) => a.name.localeCompare(b.name))]
+      .filter(section => section.images.length);
+  });
   const favouriteMenu = (e: MouseEvent, choice: ReactionChoice) => {
     e.stopPropagation(); // not the message's own menu
     openContextMenu(e, [

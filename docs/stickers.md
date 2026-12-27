@@ -8,19 +8,13 @@ Signal imports use the original pack ID, so even packs with identical titles sta
 
 For older imports Hyper infers a title from numbered names such as `Happy_Duck_1`. Unrecognised stickers appear under **My stickers**. Import the original Signal link again to restore the exact pack membership of ungrouped images. Hyper reuses matching Matrix media. Other Matrix clients can display the stickers even if they ignore Hyper’s grouping.
 
-## Custom Packs: WeChat, MSN Messenger and Yahoo Messenger
+## Custom Packs
 
-Under **Emoji & Stickers → Emoji**, press a cover in **Custom Packs**. It stays grey until the pack is added. Each pack gets its own section between Custom and Standard in the composer and reaction picker. Keep Settings open until it finishes. Once added, press the cover to open the pack. There you can rename or remove single emoji, choose **Add missing emoji** to bring back removed or failed ones, or choose **Delete pack**. Your custom emoji and stickers stay.
+Under **Emoji & Stickers → Emoji**, press a cover in **Custom Packs**. It stays grey until the pack is added. Each pack gets its own section between Custom and Standard in the composer and reaction picker. Keep Settings open until it finishes. Once added, press the cover to open the pack. There you can rename or remove single emoji, choose **Add missing emoji** to bring back removed or failed ones and get newly released ones, or choose **Delete pack**. Your custom emoji and stickers stay.
 
-| Pack | Emoji | Type | Downloaded from |
-| --- | --- | --- | --- |
-| WeChat | 109 | `:wc_smile:` | [Our fork](https://github.com/felixm-pw/wechat-stickers-data/tree/6964590cebdd32361b2a4dd6553696286d9d1860/icons) of [Nauxscript/wechat-stickers-data](https://github.com/Nauxscript/wechat-stickers-data) |
-| MSN Messenger | 80, 11 of them animated | `:msn_smile:` | [Our fork](https://github.com/felixm-pw/msn-emoticons/tree/4f987790de5e222c8219d9f35ce5a63520b95e80/original) of [bernzrdo/msn-emoticons](https://github.com/bernzrdo/msn-emoticons) (`original`) |
-| Yahoo Messenger | 119, 111 of them animated | `:ym_happy:` | [Our fork](https://github.com/felixm-pw/ym_emo_fb/tree/beb432ed4aea5c3e46054943cf46012a541e0ea1/images) of [chinhodado/ym_emo_fb](https://github.com/chinhodado/ym_emo_fb) |
+The packs come from [old-emoji-archive](https://github.com/felixm-pw/old-emoji-archive), currently WeChat, MSN Messenger and Yahoo Messenger. Hyper reads its `packs.json` each time the page opens, so adding a pack there doesn't need a new version of Hyper. Its README explains how, and lists where the emoji came from. Opening the page therefore contacts GitHub.
 
-None of the repositories states a licence. The forks keep the packs available if the originals disappear, so don't delete, rename or make them private. Each collection is pinned to one commit. Hyper verifies each image against its SHA-256 digest and uploads it to your Matrix account as an emoticon.
-
-To add another pack, list its files, names and digests in a JSON file like `src/features/emoji/msn.json`, then add it to `PACKS` in `CustomPacks.tsx`, `PACK_NAMES` in `packNames.ts` and `CUSTOM_PACKS` in `src-tauri/src/matrix/emoji.rs`.
+Hyper checks each image against the digest in `packs.json`, then uploads it to your Matrix account as an emoticon. The pack's name is saved with each emoji, so packs you have keep working if the archive is unreachable. Don't delete the archive or make it private.
 
 ## Import options
 
