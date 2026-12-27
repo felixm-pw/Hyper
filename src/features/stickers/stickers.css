@@ -10,10 +10,7 @@
 .pack-tabs.stickers::before { transform: translateX(100%); }
 .pack-tabs button { flex: 1; padding: 7px; border: 0; background: transparent; font-size: 13px; font-weight: 600; color: var(--muted); }
 .pack-tabs button[aria-pressed=true] { color: var(--accent-text); }
-.sticker-import { margin-bottom: 24px; border-radius: 12px; animation: fx-rise var(--dur-slow) var(--ease-out) backwards; }
-.sticker-import.dragging { outline: 2px dashed var(--accent); outline-offset: 6px; }
-.sticker-actions, .sticker-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 12px 0; font-size: 13px; }
-.sticker-confirm { justify-content: flex-end; padding: 0 12px; }
+.sticker-import { margin-bottom: 14px; animation: fx-rise var(--dur-slow) var(--ease-out) backwards; }
 .sticker-import .seventv-tile img, .sticker-library .emoji-tile img { width: 66px; height: 66px; }
 .sticker-import .seventv-note { line-height: 1.5; }
 .sticker-library .emoji-badge { display: none; }
@@ -53,9 +50,14 @@
 .pack-confirm { width: 100%; animation: fx-rise var(--dur) var(--ease-out) backwards; }
 .pack-confirm span { flex: 1; }
 
-.sticker-library .pack-covers { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 12px; }
-.sticker-library .pack-covers button { padding: 14px 10px; font-size: 13px; }
-.sticker-library .pack-covers img { width: 84px; height: 84px; margin-bottom: 10px; }
-.sticker-library .pack-covers strong { white-space: normal; overflow-wrap: anywhere; margin-bottom: 4px; }
+.emoji-grid .pack-covers { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 12px; }
+.emoji-grid .pack-covers button { padding: 14px 10px; font-size: 13px; }
+.emoji-grid .pack-covers img { width: 84px; height: 84px; margin-bottom: 10px; }
+.emoji-grid .pack-covers strong { white-space: normal; overflow-wrap: anywhere; margin-bottom: 4px; }
 .pack-back { grid-column: 1 / -1; justify-self: start; }
 .sticker-library .emoji-tile { animation: fx-rise var(--dur) var(--ease-out) backwards; }
+
+/* A downloadable pack stays grey until it's added. */
+.pack-covers .off img { filter: grayscale(1); opacity: 0.4; }
+.pack-covers .off:hover img { opacity: 0.7; }
+.pack-covers .working img { animation: emoji-upload-pulse 1.2s ease-in-out infinite alternate; }

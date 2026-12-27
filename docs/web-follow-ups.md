@@ -19,6 +19,6 @@
 
 ## Feature parity and later decisions
 
-- [ ] Add recovery key rotation, server deletion and 7TV import. These remain desktop-only. Extend room emoji packs, rich formatting, nested spaces, hierarchy pagination and voice channel handling.
+- [ ] Add recovery key rotation and server deletion. These remain desktop-only. Extend room emoji packs, rich formatting, nested spaces, hierarchy pagination and voice channel handling.
 - [ ] Decide whether to sync browser preferences and notification modes to Matrix. They currently stay local. Add management for imported sounds.
 - [ ] Evaluate closed-browser push notifications separately. Document the infrastructure cost and privacy tradeoffs before introducing a gateway.

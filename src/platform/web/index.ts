@@ -1,4 +1,5 @@
 import { personal, listEmojis } from "./emoji";
+import { sevenTv } from "./sevenTv";
 import { calls, bindCalls } from "./calls";
 import {
   ClientEvent,
@@ -190,6 +191,5 @@ export const api: ClientApi = {
 };
 export const emojiPacks: EmojiPackApi = {
   ...personal,
-  sevenTvPreview: desktopOnly,
-  sevenTvImport: desktopOnly,
+  ...sevenTv,
 };

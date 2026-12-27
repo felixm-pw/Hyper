@@ -1,4 +1,5 @@
 import WechatPack from "./WechatPack";
+import { PackHeading, Tile } from "./PackEditor";
 import { stickerGroups } from "@/features/stickers/groups";
 // Personal emoji and stickers share the MSC2545 image pack used by Cinny.
 import PackThumbnail from "@/features/stickers/PackThumbnail";
@@ -38,6 +39,7 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
   const [uploads, setUploads] = createSignal<Upload[]>([]);
   const [dragging, setDragging] = createSignal(false);
   let fileInput!: HTMLInputElement;
+  let importStickers: (files: File[]) => void = () => {};
 
   const apply = (p: Packs) => setPacks(reconcile(p, { key: "shortcode" }));
 
@@ -112,7 +114,8 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    if (e.dataTransfer?.files.length) addFiles(e.dataTransfer.files);
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (files.length) stickers() ? importStickers(files) : addFiles(files);
   };
 
   return (
@@ -125,16 +128,15 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
       <section
         class="settings-section emoji-mine"
         classList={{ dragging: dragging() }}
-        onDragOver={e => !stickers() && onDragOver(e)}
+        onDragOver={onDragOver}
         onDragLeave={onDragLeave}
-        onDrop={e => stickers() ? e.preventDefault() : onDrop(e)}
+        onDrop={onDrop}
       >
         <Show when={!stickers()} fallback={
           <>
-            <h3>Import stickers</h3>
+            <h3>Your packs</h3>
             <StickerImport source={props.source} images={packs.images} onBusy={setSaving}
-              onImported={apply} />
-            <h3>Your sticker packs ({groups().length})</h3>
+              onImported={apply} onReady={run => (importStickers = run)} />
           </>
         }>
           <h3>Your pack</h3>
@@ -159,7 +161,6 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
             />
           </div>
 
-          <Show when={import.meta.env.MODE !== "web"}>
           <SevenTvImport
             source={props.source}
             onImported={(p) => {
@@ -167,7 +168,6 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
               props.onChanged();
             }}
           />
-          </Show>
         </Show>
         <Show when={error()}>
           <p class="error emoji-error">{error()}</p>
@@ -180,7 +180,7 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
                 <Show when={stickers() && activePack()} keyed>
                   {group => <>
                     <button class="link pack-back" onClick={() => setOpenKey(undefined)}>‹ All packs</button>
-                    <PackHeading name={group.name} count={group.images.length}
+                    <PackHeading name={group.name} count={group.images.length} noun="sticker"
                       remove={() => removeStickers(group.images)} />
                   </>}
                 </Show>
@@ -220,129 +220,15 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
           </p>
         </Show>
         <Show when={stickers() && loaded() && !visible().length}>
-          <p class="muted emoji-empty">Your stickers will appear here and in the chat picker.</p>
+          <p class="muted emoji-empty">No stickers yet. Paste a Signal pack link, or add images or a ZIP. You can drop them here too.</p>
         </Show>
         <div class="emoji-drop-hint" aria-hidden="true">
-          <Icon name="imageAdd" /> Drop to add to your pack
+          <Icon name="imageAdd" /> {stickers() ? "Drop to add stickers" : "Drop to add to your pack"}
         </div>
       </section>
       <Show when={!stickers() && loaded()}>
-        <WechatPack images={packs.images} source={props.source} busy={setSaving}
-          changed={p => { apply(p); props.onChanged(); }} />
+        <WechatPack images={packs.images} source={props.source} busy={setSaving} edit={edit} />
       </Show>
     </>
-  );
-}
-
-function PackHeading(props: { name: string; count: number; remove: () => Promise<boolean> }) {
-  const [confirm, setConfirm] = createSignal(false);
-  return (
-    <div class="pack-heading">
-      <h4>{props.name} ({props.count})</h4>
-      <Show when={confirm()} fallback={
-        <button class="link pack-delete" aria-label={`Delete pack ${props.name}`} onClick={() => setConfirm(true)}>
-          Delete pack
-        </button>
-      }>
-        <div class="pack-confirm">
-          <span>Remove {props.count} sticker{props.count === 1 ? "" : "s"} from your collection?</span>
-          <button class="link" onClick={() => setConfirm(false)}>Cancel</button>
-          <button class="pack-delete" onClick={() => { setConfirm(false); void props.remove(); }}>Confirm deletion</button>
-        </div>
-      </Show>
-    </div>
-  );
-}
-
-function Tile(props: {
-  image: PackImage;
-  onRename: (to: string) => Promise<boolean>;
-  onRemove: () => Promise<boolean>;
-}) {
-  const [editing, setEditing] = createSignal(false);
-  const [armed, setArmed] = createSignal(false);
-  const [busy, setBusy] = createSignal(false);
-  let disarm: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(disarm));
-
-  // Remove takes two clicks: the first arms it (it turns red), the second removes.
-  async function remove() {
-    if (!armed()) {
-      setArmed(true);
-      clearTimeout(disarm);
-      disarm = setTimeout(() => setArmed(false), 2500);
-      return;
-    }
-    clearTimeout(disarm);
-    setBusy(true);
-    if (!(await props.onRemove())) {
-      setBusy(false);
-      setArmed(false);
-    }
-  }
-
-  let committed = false;
-  async function commit(value: string) {
-    if (committed) return;
-    committed = true;
-    setEditing(false);
-    const to = value.trim().replace(/^:+|:+$/g, "");
-    if (!to || to === props.image.shortcode) return;
-    setBusy(true);
-    await props.onRename(to);
-    setBusy(false);
-  }
-
-  return (
-    <div class="emoji-tile" classList={{ armed: armed(), busy: busy() }}>
-      <PackThumbnail image={props.image} />
-      <Show
-        when={editing()}
-        fallback={
-          <button
-            class="emoji-code"
-            title={`:${props.image.shortcode}: (click to rename)`}
-            onClick={() => {
-              committed = false;
-              setEditing(true);
-            }}
-          >
-            {props.image.stickerOnly ? props.image.shortcode : `:${props.image.shortcode}:`}
-          </button>
-        }
-      >
-        <input
-          class="emoji-code-input"
-          value={props.image.shortcode}
-          spellcheck={false}
-          ref={(el) =>
-            queueMicrotask(() => {
-              el.focus();
-              el.select();
-            })
-          }
-          onBlur={(e) => commit(e.currentTarget.value)}
-          on:keydown={(e) => {
-            if (e.key === "Enter") commit((e.currentTarget as HTMLInputElement).value);
-            if (e.key === "Escape") {
-              e.stopPropagation(); // don't close settings
-              committed = true;
-              setEditing(false);
-            }
-          }}
-        />
-      </Show>
-      <Show when={props.image.stickerOnly}>
-        <span class="emoji-badge" title="Sticker only: can't be typed as :shortcode:">sticker</span>
-      </Show>
-      <button
-        class="emoji-remove"
-        title={armed() ? "Click again to remove" : "Remove"}
-        aria-label={armed() ? `Click again to remove :${props.image.shortcode}:` : `Remove :${props.image.shortcode}:`}
-        onClick={remove}
-      >
-        <Icon name={armed() ? "trash" : "close"} />
-      </button>
-    </div>
   );
 }

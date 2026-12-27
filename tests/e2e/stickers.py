@@ -12,7 +12,6 @@ image = Path("app-icon.png").read_bytes()
 account = {"images":{"Wave":{"url":"mxc://example.test/original","usage":["emoticon"]}}, "other":"preserve"}
 uploads = []
 headers = {"Access-Control-Allow-Origin":"*"}
-github_requests = []
 
 
 def seal(data):
@@ -46,13 +45,6 @@ def mock(route):
     assert "authorization" not in req.headers and key not in req.url
     if url.hostname == "api.signalstickers.org":
         return route.fulfill(json=[{"meta":{"id":pack_id,"key":key}}],headers=headers)
-    if url.hostname == "api.github.com":
-        return route.fulfill(json=[{"type":"file","name":"笑.png","size":len(image)}],headers=headers)
-    if url.hostname == "raw.githubusercontent.com":
-        github_requests.append(url.path)
-        if len(github_requests) == 1:
-            return route.fulfill(status=503,headers=headers)
-        return route.fulfill(body=image,headers=headers)
     if url.hostname == "cdn-ca.signal.org":
         return route.fulfill(status=404,headers=headers)
     if url.hostname == "cdn.signal.org":
@@ -75,14 +67,11 @@ def exercise(page, encrypted):
         editor.get_by_label("Close preview").click()
     def preview(url):
         editor.get_by_label("Sticker pack link").fill(url)
-        editor.get_by_role("button", name="Preview", exact=True).click()
+        editor.get_by_role("button", name="Look up", exact=True).click()
     preview(share.replace(key, "00" * 32))
     editor.get_by_text("verification failed", exact=False).wait_for(timeout=5000)
     preview(share)
     editor.get_by_title("Test_8").wait_for(timeout=5000)
-    close()
-    editor.get_by_text("Preview WeChat defaults").click()
-    editor.get_by_title("笑").wait_for(timeout=5000)
     close()
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -92,19 +81,19 @@ def exercise(page, encrypted):
     editor.locator('input[type=file]').set_input_files({"name":"WeChat.zip", "mimeType":"application/zip","buffer":buffer.getvalue()})
     editor.get_by_title("Wave").wait_for(timeout=5000)
     assert not uploads
-    editor.get_by_text("None", exact=True).click()
-    expect(editor.get_by_text("Import selected (0)")).to_be_disabled()
-    editor.get_by_text("All", exact=True).click()
-    editor.get_by_text("Import selected (1)").click()
-    editor.get_by_text("Imported 1 sticker.").wait_for(timeout=8000)
+    editor.get_by_title("Wave").click()
+    expect(editor.get_by_text("Add 0 stickers")).to_be_disabled()
+    editor.get_by_title("Wave").click()
+    editor.get_by_text("Add 1 sticker", exact=True).click()
+    editor.get_by_text("Added 1 sticker to your collection.").wait_for(timeout=8000)
     loaded(".sticker-library img")
     assert uploads == [image]
     assert account["other"] == "preserve" and account["images"]["Wave"]["usage"] == ["emoticon"]
     assert account["images"]["Wave_2"]["usage"] == ["sticker"]
     preview(f"https://signalstickers.org/pack/{pack_id}")
     editor.get_by_title("Test_8").wait_for()
-    editor.get_by_text("Import selected (1)").click()
-    editor.get_by_text("Imported 1 sticker.").wait_for()
+    editor.get_by_text("Add 1 sticker", exact=True).click()
+    editor.get_by_text("Added 1 sticker to your collection.").wait_for()
     assert len(uploads) == 1
     assert account["images"]["Test_8"]["net.hyperchat.source"].startswith("signal:" + pack_id + ":")
     preview(share)
@@ -181,4 +170,4 @@ def exercise(page, encrypted):
     assert "Legacy" in account["images"] and "Test_8" in account["images"]
     assert "笑" not in account["images"] and "Wave" in account["images"]
     page.locator('[title="Close settings (Esc)"]').first.click()
-    print("Signal, WeChat, ZIP, deduplication, picker, sticker send, rename and remove passed")
+    print("Signal, ZIP, deduplication, picker, sticker send, rename and remove passed")

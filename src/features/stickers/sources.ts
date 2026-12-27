@@ -77,28 +77,3 @@ export async function localFiles(files: File[], signal: AbortSignal): Promise<Co
   }
   return { title: files.length === 1 ? files[0].name : "Local files", items };
 }
-
-// Public community packs only. Build both URLs ourselves and never follow
-// arbitrary download_url fields from repository metadata.
-export async function githubFolder(link: string, signal: AbortSignal): Promise<Collection> {
-  const match = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/tree\/([\w.-]+)\/(.+?)\/?$/i.exec(link);
-  if (!match) throw Error("Paste a GitHub folder link containing /tree/branch/folder.");
-  const [, owner, repo, branch, path] = match;
-  const directory = path.split("/").map(decodeURIComponent);
-  const encode = (value: string) => {
-    if (!value || value === "." || value === ".." || /[\\/]/.test(value)) throw Error("Invalid folder path.");
-    return encodeURIComponent(value);
-  };
-  const root = [owner, repo].map(encode).join("/");
-  const folder = directory.map(encode).join("/");
-  const api = `https://api.github.com/repos/${root}/contents/${folder}?ref=${encode(branch)}`;
-  const entries = JSON.parse(new TextDecoder().decode(await fetchBytes(api, signal)));
-  if (!Array.isArray(entries)) throw Error("Choose a public folder of sticker images.");
-  const items: Candidate[] = [];
-  for (const entry of entries) {
-    if (entry.type !== "file" || !raster.test(entry.name) || entry.size > MAX_IMAGE) continue;
-    const url = `https://raw.githubusercontent.com/${root}/${branch}/${folder}/${encode(entry.name)}`;
-    items.push({ name: entry.name, load: async () => new Blob([await fetchBytes(url, signal)]) });
-  }
-  return { title: repo, items };
-}

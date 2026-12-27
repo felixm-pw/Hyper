@@ -1,10 +1,12 @@
-import { createMemo, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { EmojiPackApi } from "@/platform/contracts";
 import type { PackImage, Packs, SavedSticker } from "@/types";
 import { errorText } from "@/utils/errorText";
 import { fetchBytes } from "@/features/stickers/sources";
 import { inspect } from "@/features/stickers/preview";
+import { PackHeading, Tile } from "./PackEditor";
 import icons from "./wechat.json";
+import logo from "./wechat.svg";
 
 // The manifest pins filenames, English shortcode aliases and SHA-256 digests.
 // Fetch only on request. The personal Matrix pack owns the resulting media.
@@ -13,28 +15,37 @@ const base = "https://raw.githubusercontent.com/Nauxscript/wechat-stickers-data/
 export default function WechatPack(props: {
   images: PackImage[];
   source: EmojiPackApi;
-  changed: (packs: Packs) => void;
+  /** Applies an edit and shows its error, if any. */
+  edit: (change: Promise<Packs>) => Promise<boolean>;
   busy: (active: boolean) => void;
 }) {
+  const images = createMemo(() => props.images.filter(i => i.source?.startsWith("wechat:")));
   const missing = createMemo(() => {
-    const present = new Set(props.images.map(i => i.source));
+    const present = new Set(images().map(i => i.source));
     return icons.filter(([, name]) => !present.has("wechat:" + name));
   });
-  const count = () => icons.length - missing().length;
+  const [open, setOpen] = createSignal(false);
+  createEffect(() => { if (!images().length) setOpen(false); });
   const [status, setStatus] = createSignal("");
   const [error, setError] = createSignal("");
-  const [confirm, setConfirm] = createSignal(false);
   const controller = new AbortController();
   onCleanup(() => controller.abort());
 
-  async function run(remove: boolean) {
+  async function removePack() {
+    props.busy(true);
+    try {
+      return await props.edit(props.source.removeWechat());
+    } finally {
+      props.busy(false);
+    }
+  }
+
+  async function add() {
     if (status()) return;
-    setConfirm(false);
     props.busy(true);
     setError("");
-    setStatus(remove ? "Removing…" : "Downloading…");
+    setStatus("Downloading…");
     try {
-      if (remove) return props.changed(await props.source.removeWechat());
       const pending = missing();
       const ready: SavedSticker[] = [];
       let index = 0, done = 0, failure = "";
@@ -52,16 +63,16 @@ export default function WechatPack(props: {
           } catch (e) {
             failure = errorText(e);
           }
-          setStatus(`Adding ${++done} of ${pending.length}…`);
+          setStatus(`${++done} / ${pending.length}`);
         }
       }
       await Promise.all(Array.from({ length: 3 }, worker));
       signal.throwIfAborted();
       if (ready.length) {
-        setStatus("Saving pack…");
-        props.changed(await props.source.saveStickers(ready));
+        setStatus("Saving…");
+        await props.edit(props.source.saveStickers(ready));
       }
-      if (failure) setError(`Some emoji couldn’t be added. Retry to finish. ${failure}`);
+      if (failure) setError(`Some emoji couldn’t be added. ${images().length ? "Open the pack to add the rest." : "Press the pack to try again."} ${failure}`);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -72,19 +83,33 @@ export default function WechatPack(props: {
 
   return (
     <section class="settings-section">
-      <h3>WeChat emoji</h3>
-      <div class="emoji-pack-head">
-        <span class="muted emoji-count" role="status">{status() || (count() ? `${count()} of ${icons.length} added` : `${icons.length} default emoji`)}</span>
-        <Show when={count() && !status()}>
-          <button class="link" onClick={() => confirm() ? run(true) : setConfirm(true)}>{confirm() ? "Confirm removal" : "Remove pack"}</button>
-          <Show when={confirm()}><button class="link" onClick={() => setConfirm(false)}>Cancel</button></Show>
-        </Show>
-        <Show when={missing().length && !confirm()}>
-          <button class="primary emoji-add" disabled={!!status()} onClick={() => run(false)}>{count() ? "Retry missing emoji" : "Download WeChat pack"}</button>
+      <h3>Custom Packs</h3>
+      <div class="emoji-grid" inert={open() && !!status()}>
+        <Show when={open()} fallback={
+          <div class="pack-covers">
+            <button classList={{ off: !images().length, working: !!status() }}
+              aria-label={images().length ? "Edit pack WeChat" : "Add pack WeChat"}
+              title={images().length ? "WeChat" : `Add ${icons.length} WeChat emoji`}
+              onClick={() => images().length ? setOpen(true) : add()}>
+              <img src={logo} alt="" draggable={false} />
+              <strong>WeChat</strong>
+              <small role="status">{status() || (images().length ? `${images().length} emoji` : "Not added")}</small>
+            </button>
+          </div>
+        }>
+          <button class="link pack-back" onClick={() => setOpen(false)}>‹ All packs</button>
+          <PackHeading name="WeChat" count={images().length} noun="emoji" remove={removePack} />
+          <Show when={missing().length}>
+            <button class="link pack-back" onClick={add}>{status() || `Add ${missing().length} missing emoji`}</button>
+          </Show>
+          <For each={images()}>{image =>
+            <Tile image={image}
+              onRename={to => props.edit(props.source.rename(image.shortcode, to))}
+              onRemove={() => props.edit(props.source.remove(image.shortcode))} />
+          }</For>
         </Show>
       </div>
-      <p class="muted seventv-note">From Nauxscript’s community collection. Added to your Matrix account and shown below Custom in the picker.</p>
-      <Show when={error()}><p class="error">{error()}</p></Show>
+      <Show when={error()}><p class="error seventv-note">{error()}</p></Show>
     </section>
   );
 }

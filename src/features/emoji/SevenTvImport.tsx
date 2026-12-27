@@ -11,7 +11,7 @@ import Icon from "@/components/icons/Icon";
 /** Where the 7TV chip takes you: their emote browser, in your own browser. */
 const BROWSE_URL = "https://7tv.app/emotes";
 
-const kb = (bytes: number) =>
+export const kb = (bytes: number) =>
   bytes <= 0 ? "0 KB" : bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 export default function SevenTvImport(props: { source: EmojiPackApi; onImported: (packs: Packs) => void }) {
