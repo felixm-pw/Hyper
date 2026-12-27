@@ -144,6 +144,7 @@ pub fn run() {
             commands::packs::send_sticker,
             commands::packs::emoji_rename,
             commands::packs::emoji_remove,
+            commands::packs::remove_stickers,
             commands::packs::seventv_preview,
             commands::packs::seventv_import,
             commands::profile::my_profile,

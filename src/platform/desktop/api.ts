@@ -185,6 +185,7 @@ export const emojiPacks: EmojiPackApi = {
     return invoke<Packs>("emoji_add", bytes, { headers });
   },
   rename: (from, to) => invoke<Packs>("emoji_rename", { from, to }),
+  removeStickers: entries => invoke<Packs>("remove_stickers", { entries }),
   remove: (shortcode) => invoke<Packs>("emoji_remove", { shortcode }),
   sevenTvPreview: (link) => invoke<SevenTvPreview>("seventv_preview", { link }),
   sevenTvImport: async (emotes, onProgress) => {

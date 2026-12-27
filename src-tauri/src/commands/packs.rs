@@ -278,3 +278,13 @@ pub(crate) async fn signal_file(
     }
     Ok(tauri::ipc::Response::new(bytes))
 }
+
+#[tauri::command]
+pub(crate) async fn remove_stickers(
+    state: State<'_, AppState>,
+    entries: Vec<emoji::StickerRef>,
+) -> CmdResult<emoji::Packs> {
+    let client = current_client(&state)?;
+    emoji::remove_stickers(&client, entries).await?;
+    Ok(after_emoji_edit(&state, &client).await)
+}

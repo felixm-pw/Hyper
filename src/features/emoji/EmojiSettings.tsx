@@ -64,6 +64,17 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
     }
   }
 
+  async function removeStickers(images: PackImage[]) {
+    if (saving()) return false;
+    setSaving(true);
+    try {
+      return await edit(props.source.removeStickers(images.map(({ shortcode, mxc, source, stickerPack }) =>
+        ({ shortcode, mxc, source, pack: stickerPack }))));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function addFiles(files: Iterable<File>) {
     const images = [...files].filter((f) => f.type.startsWith("image/"));
     if (!images.length) return setError("Only images can be emoji.");
@@ -162,13 +173,14 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
           <Show when={loaded()} fallback={<For each={Array(8)}>{() => <div class="emoji-tile"><span class="skeleton" /></div>}</For>}>
             <For each={stickers() ? groups() : [{ name: "", images: visible() }]}>
               {group => <>
-                <Show when={group.name}><h4 class="pack-heading">{group.name} ({group.images.length})</h4></Show>
+                <Show when={group.name}><PackHeading name={group.name} count={group.images.length}
+                  remove={() => removeStickers(group.images)} /></Show>
                 <For each={group.images}>
                   {(image) => (
                     <Tile
                       image={image}
                       onRename={(to) => edit(props.source.rename(image.shortcode, to))}
-                      onRemove={() => edit(props.source.remove(image.shortcode))}
+                      onRemove={() => group.name ? removeStickers([image]) : edit(props.source.remove(image.shortcode))}
                     />
                   )}
                 </For>
@@ -198,6 +210,26 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
         </div>
       </section>
     </>
+  );
+}
+
+function PackHeading(props: { name: string; count: number; remove: () => Promise<boolean> }) {
+  const [confirm, setConfirm] = createSignal(false);
+  return (
+    <div class="pack-heading">
+      <h4>{props.name} ({props.count})</h4>
+      <Show when={confirm()} fallback={
+        <button class="link pack-delete" aria-label={`Delete pack ${props.name}`} onClick={() => setConfirm(true)}>
+          Delete pack
+        </button>
+      }>
+        <div class="pack-confirm">
+          <span>Remove {props.count} sticker{props.count === 1 ? "" : "s"} from your collection?</span>
+          <button class="link" onClick={() => setConfirm(false)}>Cancel</button>
+          <button class="pack-delete" onClick={() => { setConfirm(false); void props.remove(); }}>Confirm deletion</button>
+        </div>
+      </Show>
+    </div>
   );
 }
 

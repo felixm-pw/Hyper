@@ -46,13 +46,13 @@ function packImages(pack: Pack): Packs {
 // A Matrix account-data update replaces the entire pack. Serialize edits
 // here as on desktop so concurrent edits can't discard each other's images.
 let pending = Promise.resolve();
-function update(change: (images: Map<string, Image>) => void) {
+function update(change: (images: Map<string, Image>, usage?: string[]) => void) {
   const owner = client();
   const result = pending.then(async () => {
     if (client() !== owner) throw Error("Session changed.");
     const pack = await read();
     const images = new Map(Object.entries(pack.images ?? {}));
-    change(images);
+    change(images, pack.pack?.usage);
     const next = { ...pack, images: Object.fromEntries(images) };
     await owner.setAccountDataRaw(type, next);
     return packImages(next);
@@ -107,6 +107,20 @@ export const personal = {
   },
   async rename(from: string, to: string) {
     return edit(from, to);
+  },
+  removeStickers(entries: Parameters<import("../contracts").EmojiPackApi["removeStickers"]>[0]) {
+    return update((images, inherited) => {
+      for (const entry of entries) {
+        const image = images.get(entry.shortcode);
+        const usage = image?.usage ?? inherited;
+        if (!image || image.url !== entry.mxc || image["net.hyperchat.source"] !== entry.source ||
+            image["net.hyperchat.sticker_pack"] !== entry.pack || !usage?.includes("sticker")) {
+          throw Error("Stickers changed on another device. Reopen settings and try again.");
+        }
+        if (usage.includes("emoticon")) images.set(entry.shortcode, { ...image, usage: ["emoticon"] });
+        else images.delete(entry.shortcode);
+      }
+    });
   },
   async remove(from: string) {
     return edit(from, null);

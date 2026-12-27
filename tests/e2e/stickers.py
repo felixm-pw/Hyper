@@ -114,6 +114,8 @@ def exercise(page, encrypted):
     account["images"]["Legacy"] = {"usage":["sticker"], "url":"mxc://example.test/original"}
     account["images"]["Happy_Duck_1"] = {"usage":["sticker"], "url":"mxc://example.test/original",
         "net.hyperchat.source":"sticker:" + "f"*64}
+    account["images"]["Happy_Duck_2"] = {"usage":["sticker"], "url":"mxc://example.test/original",
+        "net.hyperchat.source":"sticker:" + "e"*64}
     draft = page.locator("textarea").first
     draft.fill("keep this draft")
     page.locator('[title="Emoji"]').first.click()
@@ -160,7 +162,16 @@ def exercise(page, encrypted):
     assert account["images"]["笑"]["usage"] == ["sticker"]
     library.get_by_label("Remove :笑:").click()
     library.get_by_label("Click again to remove :笑:").click()
-    expect(library.locator("img")).to_have_count(3)
+    expect(library.locator("img")).to_have_count(4)
+    delete = library.get_by_label("Delete pack Happy Duck")
+    delete.click()
+    library.get_by_text("Cancel", exact=True).click()
+    expect(library.locator("img")).to_have_count(4)
+    delete.click()
+    library.get_by_text("Confirm deletion").click()
+    expect(library.locator("img")).to_have_count(2)
+    assert not any(k.startswith("Happy_Duck") for k in account["images"])
+    assert "Legacy" in account["images"] and "Test_8" in account["images"]
     assert "笑" not in account["images"] and "Wave" in account["images"]
     page.locator('[title="Close settings (Esc)"]').first.click()
     print("Signal, WeChat, ZIP, deduplication, picker, sticker send, rename and remove passed")

@@ -163,6 +163,7 @@ export type EmojiPackApi = {
   packs: () => Promise<Packs>;
   add: (file: Blob, shortcode: string, width?: number, height?: number) => Promise<Packs>;
   rename: (from: string, to: string) => Promise<Packs>;
+  removeStickers: (entries: { shortcode: string; mxc: string; source?: string; pack?: string }[]) => Promise<Packs>;
   remove: (shortcode: string) => Promise<Packs>;
   /** Native transport for Signal endpoints that may reject a WebView origin. */
   signalFile?: (id?: string, sticker?: number, alternate?: boolean) => Promise<ArrayBuffer>;

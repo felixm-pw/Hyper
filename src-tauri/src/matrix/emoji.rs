@@ -417,3 +417,36 @@ mod tests {
         assert!(html.starts_with("a: <img"));
     }
 }
+
+#[derive(serde::Deserialize)]
+pub struct StickerRef {
+    shortcode: String,
+    mxc: String,
+    source: Option<String>,
+    pack: Option<String>,
+}
+
+pub async fn remove_stickers(client: &Client, entries: Vec<StickerRef>) -> Result<(), String> {
+    edit_account(client, USER_PACK, |pack| {
+        let usage = pack.get("pack").and_then(|p| p.get("usage")).cloned();
+        let images = images_mut(pack);
+        for item in entries {
+            let changed = "Stickers changed on another device. Reopen settings and try again.";
+            let image = images.get_mut(&item.shortcode).ok_or(changed)?;
+            let uses = image.get("usage").or(usage.as_ref()).and_then(Value::as_array).ok_or(changed)?;
+            if image["url"] != item.mxc
+                || image[SOURCE_FIELD].as_str() != item.source.as_deref()
+                || image[STICKER_PACK].as_str() != item.pack.as_deref()
+                || !uses.iter().any(|v| v == "sticker")
+            {
+                return Err(changed.into());
+            }
+            if uses.iter().any(|v| v == "emoticon") {
+                image["usage"] = serde_json::json!(["emoticon"]);
+            } else {
+                images.remove(&item.shortcode);
+            }
+        }
+        Ok(())
+    }).await
+}
