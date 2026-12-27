@@ -766,7 +766,10 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                 room={room}
                 me={{ id: profile().userId, userId: profile().userId, name: profile().displayName ?? profile().userId, avatar: profile().avatar }}
               />
-              <div class="room-body" classList={{ "search-open": search() === "open" }}>
+              <div class="room-body" classList={{
+                "search-open": search() === "open",
+                "pane-open": listenOpen() || mediaOpen() || chatSetOpen() || serverSetOpen(),
+              }}>
               <Conversation
                 search={search()}
                 closeSearch={closeSearch}

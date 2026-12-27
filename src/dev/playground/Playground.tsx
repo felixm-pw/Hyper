@@ -979,7 +979,7 @@ export default function Playground() {
                 </>}
               />
               <CallHost room={room} me={{ id: "@me:matrix.org", userId: "@me:matrix.org", name: "me" }} />
-              <div class="room-body">
+              <div class="room-body" classList={{ "pane-open": listenOpen() || mediaOpen() || chatSetOpen() || serverSetOpen() }}>
               <div
                 class="timeline"
                 ref={(el) => {

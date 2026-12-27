@@ -6,6 +6,11 @@
   background: var(--panel); border-left: 1px solid var(--border);
   box-shadow: -20px 0 48px rgba(0, 0, 0, 0.45);
 }
+/* An open pane sits beside the chat, not over it. In a small window the chat
+   keeps 320px and the pane covers part of it. */
+.room-body { --pane-width: min(92%, max(340px, min(440px, 46%))); transition: padding-right var(--dur-slow) var(--ease-out); }
+.room-body > .media-panel { width: var(--pane-width); }
+.room-body.pane-open { padding-right: min(var(--pane-width), max(0px, 100% - 320px)); }
 .media-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 10px 4px 18px; }
 .media-title { font-weight: 600; font-size: 15px; }
 .media-tabs {

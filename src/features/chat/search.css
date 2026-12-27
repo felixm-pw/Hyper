@@ -16,9 +16,8 @@
 .search-hit mark { background: var(--accent); color: var(--accent-text); border-radius: 3px; }
 
 /* Keep outgoing messages visible beside the results, including during jumps. */
-.room-body { --search-width: min(440px, 46%); transition: padding-right var(--dur-slow) var(--ease-out); }
-.room-body.search-open { padding-right: var(--search-width); }
-.media-panel.chat-search { width: var(--search-width); }
+.room-body.search-open { padding-right: min(440px, 46%); }
+.room-body > .media-panel.chat-search { width: min(440px, 46%); }
 .search-hit[aria-current="true"] { box-shadow: inset 3px 0 var(--accent); background: var(--tint-panel); }
 .search-progress {
   flex: none; overflow: hidden; max-height: 0; opacity: 0;
