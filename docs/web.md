@@ -48,7 +48,9 @@ Open https://localhost:1422/ in a browser that trusts the certificate. This orig
 
 Alternatively, upload the contents of `dist-web/` directly. Keep `index.html`, `_headers`, `sw.js`, `icon.png`, `manifest.webmanifest` and `assets/` at the origin root. No Pages Functions, Workers, database, app secrets or server-side Matrix proxy are needed. Check current free-tier limits when deploying. Users still need a Matrix homeserver. Calls require a compatible LiveKit service.
 
-Use a dedicated HTTPS origin with no injected analytics or other third-party scripts. Keep the origin stable because storage, notification permissions and OAuth redirects are origin-specific. Verify the deployed response headers with `curl -I https://YOUR-HOST/`. Check that the WASM response uses `application/wasm`. Vite preview does not apply Pages' `_headers` automatically.
+Use a dedicated HTTPS origin with no injected analytics or other third-party scripts. Keep the origin stable because storage, notification permissions and OAuth redirects are origin-specific. `assets/404.html` makes a missing asset return 404. Without it, Pages answers with the home page, which could be cached under the asset's name if it is requested while a deployment is rolling out. Assets are cached for an hour, so a bad answer can't stick. The service worker keeps them for longer.
+
+Verify the deployed response headers with `curl -I https://YOUR-HOST/`. Check that the WASM response uses `application/wasm`. Vite preview does not apply Pages' `_headers` automatically.
 
 The service worker caches an explicit build file list. It skips URLs with query strings, authenticated requests and Matrix endpoints. Online reloads check the home page for a new release. If a previous version remains active, close all Hyper tabs and reopen the site so the new worker can activate. Offline startup does not guarantee access to every conversation or offline sending.
 
