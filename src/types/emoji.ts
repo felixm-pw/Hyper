@@ -37,4 +37,4 @@ export type StickerMessage = {
 };
 
 /** A pack offered under Settings → Custom Packs. */
-export type PackId = "wechat" | "msn";
+export type PackId = "wechat" | "msn" | "yahoo";

@@ -68,7 +68,7 @@ Hyper is a lightweight Matrix client for Windows, Linux and the web, with encryp
 <summary><b>Everything else</b></summary>
 
 - Files, images and voice notes, with drag and drop and upload size checks (including matrix.org's Free and Premium limits)
-- Custom emoji with 7TV import, and optional WeChat and MSN Messenger packs
+- Custom emoji with 7TV import, and optional WeChat, MSN Messenger and Yahoo Messenger packs
 - [Sticker imports](docs/stickers.md) from SignalStickers, images and ZIPs, with a searchable chat picker
 - A media browser for each chat's images, links, videos, voice notes and files
 - A Notifications page to accept or decline invites
@@ -215,4 +215,5 @@ See the [deployment guide](docs/web.md#cloudflare-pages) for header checks, brow
 - [LiveKit](https://livekit.io) (Apache-2.0): calls
 - [Remix Icon](https://remixicon.com) (Apache-2.0): icons
 - [Sebastian Wallroth](https://commons.wikimedia.org/wiki/File:MSN_messenger_icon.png) (public domain): MSN Messenger logo
+- [KDE Kopete](https://github.com/KDE/kopete) (GPL / LGPL): Yahoo Messenger icon
 - Quicksand by Andrew Paglinawan (SIL OFL 1.1): welcome screen font

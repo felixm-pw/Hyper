@@ -10,6 +10,8 @@ import msn from "./msn.json";
 import msnLogo from "./msn.png"; // Public domain redraw by Sebastian Wallroth, Wikimedia Commons
 import wechat from "./wechat.json";
 import wechatLogo from "./wechat.svg";
+import yahoo from "./yahoo.json";
+import yahooLogo from "./yahoo.png"; // From KDE's Kopete
 
 // The manifests pin filenames, English shortcode aliases and SHA-256 digests.
 // Fetch only on request. The personal Matrix pack owns the resulting media.
@@ -22,6 +24,10 @@ const PACKS: Pack[] = [
   {
     id: "msn", logo: msnLogo, prefix: "msn_", icons: msn,
     base: "https://raw.githubusercontent.com/felixm-pw/msn-emoticons/4f987790de5e222c8219d9f35ce5a63520b95e80/original/",
+  },
+  {
+    id: "yahoo", logo: yahooLogo, prefix: "ym_", icons: yahoo,
+    base: "https://raw.githubusercontent.com/felixm-pw/ym_emo_fb/beb432ed4aea5c3e46054943cf46012a541e0ea1/images/",
   },
 ];
 

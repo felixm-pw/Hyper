@@ -204,7 +204,8 @@ pub struct NewImage {
 pub const SOURCE_FIELD: &str = "net.hyperchat.source";
 /// Packs added from Settings → Custom Packs: their images' source is
 /// "<id>:<name>". Keep in step with src/features/emoji/packNames.ts.
-const CUSTOM_PACKS: [(&str, &str); 2] = [("wechat", "WeChat"), ("msn", "MSN Messenger")];
+const CUSTOM_PACKS: [(&str, &str); 3] =
+    [("wechat", "WeChat"), ("msn", "MSN Messenger"), ("yahoo", "Yahoo Messenger")];
 
 /// The custom pack (id, name) an image came from, if any.
 fn custom_pack(source: Option<&str>) -> Option<(&'static str, &'static str)> {
@@ -421,6 +422,7 @@ mod tests {
     fn tells_custom_packs_apart() {
         assert_eq!(custom_pack(Some("msn:smile")), Some(("msn", "MSN Messenger")));
         assert_eq!(custom_pack(Some("wechat:smile")), Some(("wechat", "WeChat")));
+        assert_eq!(custom_pack(Some("yahoo:happy")), Some(("yahoo", "Yahoo Messenger")));
         assert_eq!(custom_pack(Some("7tv:abc")), None);
         assert_eq!(custom_pack(Some("msn")), None);
         assert_eq!(custom_pack(None), None);
