@@ -141,6 +141,7 @@ pub fn run() {
             commands::packs::signal_file,
             commands::packs::upload_sticker,
             commands::packs::save_stickers,
+            commands::packs::remove_wechat,
             commands::packs::send_sticker,
             commands::packs::emoji_rename,
             commands::packs::emoji_remove,

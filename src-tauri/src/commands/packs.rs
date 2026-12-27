@@ -173,7 +173,7 @@ pub(crate) async fn upload_sticker(
 #[derive(serde::Deserialize)]
 pub(crate) struct SavedSticker {
     #[serde(rename = "stickerPack")]
-    sticker_pack: String,
+    sticker_pack: Option<String>,
     shortcode: String,
     mxc: String,
     source: String,
@@ -200,7 +200,7 @@ pub(crate) async fn save_stickers(
             (
                 s.shortcode,
                 emoji::NewImage {
-                    sticker_pack: Some(s.sticker_pack),
+                    sticker_pack: s.sticker_pack,
                     mxc: s.mxc,
                     mime: s.info.mimetype,
                     size: s.info.size,
@@ -286,5 +286,12 @@ pub(crate) async fn remove_stickers(
 ) -> CmdResult<emoji::Packs> {
     let client = current_client(&state)?;
     emoji::remove_stickers(&client, entries).await?;
+    Ok(after_emoji_edit(&state, &client).await)
+}
+
+#[tauri::command]
+pub(crate) async fn remove_wechat(state: State<'_, AppState>) -> CmdResult<emoji::Packs> {
+    let client = current_client(&state)?;
+    emoji::remove_wechat(&client).await?;
     Ok(after_emoji_edit(&state, &client).await)
 }

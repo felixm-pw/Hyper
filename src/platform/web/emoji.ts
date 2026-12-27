@@ -73,6 +73,13 @@ function edit(from: string | null, to: string | null, add?: Image) {
 }
 export const personal = {
   uploadSticker: ({ file, shortcode }: StickerUpload) => upload(file, shortcode),
+  removeWechat() {
+    return update(images => {
+      for (const [name, image] of images) {
+        if (image["net.hyperchat.source"]?.startsWith("wechat:")) images.delete(name);
+      }
+    });
+  },
   saveStickers(stickers: SavedSticker[]) {
     return update(images => {
       const sources = new Set([...images.values()].map(image => image["net.hyperchat.source"]));
@@ -91,7 +98,7 @@ export const personal = {
         }
         let name = shortcode;
         for (let i = 2; images.has(name); i++) name = shortcode + "_" + i;
-        images.set(name, { url: mxc, info, usage: ["sticker"], "net.hyperchat.sticker_pack": stickerPack, "net.hyperchat.source": source });
+        images.set(name, { url: mxc, info, usage: [stickerPack ? "sticker" : "emoticon"], "net.hyperchat.sticker_pack": stickerPack, "net.hyperchat.source": source });
         sources.add(source);
       }
     });
@@ -131,7 +138,7 @@ export async function listEmojis() {
   const images = packImages(await read()).images.filter(i => !i.stickerOnly);
   const emojis = (await Promise.all(images.map(async image => {
     const url = await download(image.mxc);
-    return url ? { ...image, url, pack: "Personal" } : null;
+    return url ? { ...image, url, pack: image.source?.startsWith("wechat:") ? "WeChat" : "Personal" } : null;
   }))).filter(i => i !== null);
   packs.set(owner, new Map(emojis.map((e) => [e.shortcode, e.mxc])));
   return emojis;

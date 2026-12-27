@@ -26,7 +26,7 @@ export type SevenTvImported = { packs: Packs; added: number; failed: string[] };
 
 export type StickerInfo = { w: number; h: number; mimetype: string; size: number };
 export type StickerUpload = { file: Blob; shortcode: string; source: string; info: StickerInfo };
-export type SavedSticker = Omit<StickerUpload, "file"> & { mxc: string; stickerPack: string };
+export type SavedSticker = Omit<StickerUpload, "file"> & { mxc: string; stickerPack?: string };
 export type StickerMessage = {
   body: string;
   url: string;

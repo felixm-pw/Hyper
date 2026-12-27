@@ -8,6 +8,10 @@ Signal imports use the original pack ID, so even packs with identical titles sta
 
 For older imports Hyper infers a title from numbered names such as `Happy_Duck_1`. Unrecognised stickers appear under **My stickers**. Import the original Signal link again to restore the exact pack membership of ungrouped images. Hyper reuses matching Matrix media. Other Matrix clients can display the stickers even if they ignore Hyper’s grouping.
 
+## WeChat as inline emoji
+
+Under **Emoji & Stickers → Emoji**, choose **Download WeChat pack**. The 109 community icons appear between Custom and Standard in the composer and reaction picker. Type `:wc_smile:` to use one inline. The button downloads [a pinned collection](https://github.com/Nauxscript/wechat-stickers-data/tree/6964590cebdd32361b2a4dd6553696286d9d1860/icons), verifies each image against its SHA-256 digest and uploads it to your Matrix account as an emoticon. Keep Settings open until it finishes. You can retry missing icons or remove the pack separately from your custom emoji and stickers.
+
 ## Import options
 
 | Source | How to use it | Trade-offs |

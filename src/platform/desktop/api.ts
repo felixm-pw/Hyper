@@ -170,6 +170,7 @@ export const emojiPacks: EmojiPackApi = {
   uploadSticker: async ({ file }) => invoke<string>("upload_sticker", new Uint8Array(await file.arrayBuffer()), {
     headers: { "x-mime": file.type },
   }),
+  removeWechat: () => invoke<Packs>("remove_wechat"),
   saveStickers: (stickers) => invoke<Packs>("save_stickers", { stickers }),
   packs: () => invoke<Packs>("emoji_packs"),
   add: async (file, shortcode, width, height) => {

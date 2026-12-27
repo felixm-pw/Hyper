@@ -164,8 +164,12 @@ const copy = () => structuredClone(fakePacks);
 const fakeEmojiApi: EmojiPackApi = {
   packs: () => later(copy),
   uploadSticker: async ({ file }) => URL.createObjectURL(file),
+  removeWechat: () => later(() => {
+    fakePacks.images = fakePacks.images.filter(i => !i.source?.startsWith("wechat:"));
+    return copy();
+  }),
   saveStickers: (stickers) => later(() => {
-    for (const s of stickers) fakePacks.images.push({ ...s, url: s.mxc, stickerOnly: true, sticker: true });
+    for (const s of stickers) fakePacks.images.push({ ...s, url: s.mxc, stickerOnly: !!s.stickerPack, sticker: !!s.stickerPack });
     return copy();
   }),
   add: (file, code) => later(() => {

@@ -5,7 +5,7 @@ export type Preview = StickerUpload & { url: string };
 
 // File extensions and server-supplied content types aren't trustworthy. Keep
 // animated originals intact, but only allow recognised, decodable raster images.
-async function inspect(blob: Blob, name: string): Promise<StickerUpload> {
+export async function inspect(blob: Blob, name: string): Promise<StickerUpload> {
   if (!blob.size || blob.size > MAX_IMAGE) throw Error("Invalid sticker size");
   const bytes = await blob.arrayBuffer();
   const head = String.fromCharCode(...new Uint8Array(bytes.slice(0, 12)));

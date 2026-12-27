@@ -168,6 +168,7 @@ export type EmojiPackApi = {
   /** Native transport for Signal endpoints that may reject a WebView origin. */
   signalFile?: (id?: string, sticker?: number, alternate?: boolean) => Promise<ArrayBuffer>;
   uploadSticker: (sticker: StickerUpload) => Promise<string>;
+  removeWechat: () => Promise<Packs>;
   saveStickers: (stickers: SavedSticker[]) => Promise<Packs>;
   /** Look up a 7TV link (emote, emote set or user). */
   sevenTvPreview: (link: string) => Promise<SevenTvPreview>;

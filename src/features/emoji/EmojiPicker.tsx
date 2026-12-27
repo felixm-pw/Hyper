@@ -4,12 +4,16 @@
 // one of the 4 quick reaction slots (the top row of a message's menu).
 
 import { api } from "@/platform";
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, Show } from "solid-js";
 import type { Emoji } from "@/types";
 import { closeContextMenu, openContextMenu } from "@/components/overlays/ContextMenu";
 import { COMMON_EMOJI, customChoice, quickReactions, setFavourite, type ReactionChoice } from "@/features/chat/messages/reactions";
 
 export default function EmojiPicker(props: { emojis: Emoji[]; onPick: (choice: ReactionChoice) => void }) {
+  const sections = createMemo(() => [
+    { name: "Custom", images: props.emojis.filter(e => e.pack !== "WeChat") },
+    { name: "WeChat", images: props.emojis.filter(e => e.pack === "WeChat") },
+  ].filter(section => section.images.length));
   const favouriteMenu = (e: MouseEvent, choice: ReactionChoice) => {
     e.stopPropagation(); // not the message's own menu
     openContextMenu(e, [
@@ -19,19 +23,21 @@ export default function EmojiPicker(props: { emojis: Emoji[]; onPick: (choice: R
   return (
     <div class="reaction-picker">
       <Show when={props.emojis.length}>
-        <p class="reaction-picker-label">Custom</p>
-        <For each={props.emojis}>
-          {(e) => (
-            <button
-              class="reaction-pick"
-              title={`:${e.shortcode}: (${e.pack})`}
-              onClick={() => props.onPick(customChoice(e))}
-              onContextMenu={(ev) => favouriteMenu(ev, customChoice(e))}
-            >
-              <img src={e.url} alt={e.shortcode} loading="lazy" draggable={false} />
-            </button>
-          )}
-        </For>
+        <For each={sections()}>{section => <>
+          <p class="reaction-picker-label">{section.name}</p>
+          <For each={section.images}>
+            {(e) => (
+              <button
+                class="reaction-pick"
+                title={`:${e.shortcode}: (${e.pack})`}
+                onClick={() => props.onPick(customChoice(e))}
+                onContextMenu={(ev) => favouriteMenu(ev, customChoice(e))}
+              >
+                <img src={e.url} alt={e.shortcode} loading="lazy" draggable={false} />
+              </button>
+            )}
+          </For>
+        </>}</For>
         <p class="reaction-picker-label">Standard</p>
       </Show>
       <For each={COMMON_EMOJI}>

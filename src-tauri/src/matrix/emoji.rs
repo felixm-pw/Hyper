@@ -256,6 +256,8 @@ pub async fn add_many(client: &Client, new: Vec<(String, NewImage)>) -> Result<V
             if let Some(name) = image.sticker_pack {
                 entry[STICKER_PACK] = name.into();
                 entry["usage"] = serde_json::json!(["sticker"]);
+            } else if image.source.as_deref().is_some_and(|s| s.starts_with("wechat:")) {
+                entry["usage"] = serde_json::json!(["emoticon"]);
             }
             if let Some(source) = image.source {
                 entry[SOURCE_FIELD] = source.into();
@@ -331,7 +333,11 @@ fn add_pack(content: &Value, fallback: &str, out: &mut Vec<Emoji>, seen: &mut Ha
                 shortcode: shortcode.clone(),
                 mxc: mxc.to_owned(),
                 url,
-                pack: pack_name.to_owned(),
+                pack: if image[SOURCE_FIELD].as_str().is_some_and(|s| s.starts_with("wechat:")) {
+                    "WeChat".to_owned()
+                } else {
+                    pack_name.to_owned()
+                },
             });
         }
     }
@@ -447,6 +453,15 @@ pub async fn remove_stickers(client: &Client, entries: Vec<StickerRef>) -> Resul
                 images.remove(&item.shortcode);
             }
         }
+        Ok(())
+    }).await
+}
+
+pub async fn remove_wechat(client: &Client) -> Result<(), String> {
+    edit_account(client, USER_PACK, |pack| {
+        images_mut(pack).retain(|_, image| {
+            !image[SOURCE_FIELD].as_str().is_some_and(|s| s.starts_with("wechat:"))
+        });
         Ok(())
     }).await
 }
