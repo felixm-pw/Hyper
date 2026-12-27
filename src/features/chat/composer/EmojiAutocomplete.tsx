@@ -9,13 +9,17 @@
 //   - Backspace right after a standard emoji turns it back into ":name" (the
 //     last colon gone), to keep typing or pick another.
 //
+// "/" at the start lists the commands the same way (games.ts).
+//
 // Standard emoji names are Slack-style (iamcal), which Discord's mostly match.
 
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import type { Emoji } from "@/types";
+import Icon from "@/components/icons/Icon";
+import { type Command, commandHint, COMMANDS } from "@/features/games/games";
 
 type Standard = { char: string; names: string[] };
-export type Suggestion = { name: string; char?: string; custom?: Emoji };
+export type Suggestion = { name: string; char?: string; custom?: Emoji; command?: Command };
 
 // ---- the standard names, loaded once on first use (about 50 kB)
 const [standard, setStandard] = createSignal<Standard[]>([]);
@@ -47,6 +51,8 @@ const NAME = "[a-zA-Z0-9_+\\-]";
 const OPEN = new RegExp(`(?:^|[\\s(])(:(${NAME}{2,}))$`);
 /** ":abc:" just closed. */
 const CLOSED = new RegExp(`(?:^|[\\s(]):(${NAME}+):$`);
+/** "/ro": a command's name being typed, with nothing before it. */
+const COMMAND = /^\/([a-zA-Z]*)$/;
 const MAX = 50;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -79,18 +85,21 @@ export function createEmojiAutocomplete(o: {
   queueMicrotask(watch);
   onCleanup(() => watched && events.forEach((ev) => watched!.removeEventListener(ev, track)));
 
-  /** What's being typed: the ":abc" before the cursor, and where it starts. */
+  /** What's being typed: the ":abc" (or "/abc") before the cursor, and where it starts. */
   const typed = createMemo(() => {
     const before = o.text().slice(0, caret());
+    const command = COMMAND.exec(before);
+    if (command) return { start: 0, query: command[1], command: true };
     const m = OPEN.exec(before);
     if (!m) return null;
-    return { start: before.length - m[1].length, query: m[2] };
+    return { start: before.length - m[1].length, query: m[2], command: false };
   });
 
   const suggestions = createMemo<Suggestion[]>(() => {
     const t = typed();
     if (!t) return [];
     const q = t.query.toLowerCase();
+    if (t.command) return COMMANDS.filter((c) => c.name.startsWith(q)).map((command) => ({ name: command.name, command }));
     const starts: Suggestion[] = [];
     const contains: Suggestion[] = [];
     for (const e of o.emojis()) {
@@ -114,6 +123,9 @@ export function createEmojiAutocomplete(o: {
     const t = typed();
     return !!t && suggestions().length > 0 && dismissed() !== `${t.start}:${t.query}`;
   };
+
+  /** Past the command's name: what it will do. */
+  const hint = createMemo(() => (dismissed() === "hint" ? undefined : commandHint(o.text())));
 
   // Keep the chosen row in view while arrowing through.
   let listEl: HTMLDivElement | undefined;
@@ -141,7 +153,7 @@ export function createEmojiAutocomplete(o: {
     if (!t) return;
     const after = o.text().slice(caret());
     const space = after.startsWith(" ") ? "" : " ";
-    replace(t.start, caret(), (s.char ?? `:${s.name}:`) + space);
+    replace(t.start, caret(), (s.command ? `/${s.name}` : s.char ?? `:${s.name}:`) + space);
     setIndex(0);
     o.input()?.focus();
   }
@@ -157,6 +169,9 @@ export function createEmojiAutocomplete(o: {
           setIndex((i) => (i + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
           return true;
         }
+        // The whole name is there: Enter sends it.
+        const whole = typed()!.command && suggestions()[Math.min(index(), n - 1)].name === typed()!.query.toLowerCase();
+        if (e.key === "Enter" && whole) return false;
         if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
           e.preventDefault();
           complete(suggestions()[Math.min(index(), n - 1)]);
@@ -168,6 +183,11 @@ export function createEmojiAutocomplete(o: {
           setDismissed(`${t.start}:${t.query}`);
           return true;
         }
+      }
+      if (e.key === "Escape" && hint()) {
+        e.preventDefault();
+        setDismissed("hint");
+        return true;
       }
       // Backspace right after a standard emoji: back to ":name".
       if (e.key === "Backspace" && !e.ctrlKey && !e.altKey) {
@@ -200,10 +220,10 @@ export function createEmojiAutocomplete(o: {
     },
     /** The list, to place above the box. */
     view: (): JSX.Element => (
-      <Show when={open()}>
-        <div class="emoji-suggest" role="listbox" aria-label="Emoji">
+      <Show when={open()} fallback={<Show when={hint()}><div class="emoji-suggest command-hint" role="status">{hint()}</div></Show>}>
+        <div class="emoji-suggest" role="listbox" aria-label={typed()!.command ? "Commands" : "Emoji"}>
           <p class="emoji-suggest-head">
-            Emoji matching <strong>:{typed()!.query}</strong>
+            <Show when={typed()!.command} fallback={<>Emoji matching <strong>:{typed()!.query}</strong></>}>Commands</Show>
           </p>
           <div class="emoji-suggest-list" ref={listEl}>
             <For each={suggestions()}>
@@ -218,11 +238,16 @@ export function createEmojiAutocomplete(o: {
                   onClick={() => complete(s)}
                 >
                   <span class="emoji-suggest-icon">
-                    <Show when={s.custom} fallback={s.char}>
+                    <Show when={s.custom} fallback={s.command ? <Icon name={s.command.icon} /> : s.char}>
                       <img src={s.custom!.url} alt="" loading="lazy" draggable={false} />
                     </Show>
                   </span>
-                  <span class="emoji-suggest-name">:{s.name}:</span>
+                  <span class="emoji-suggest-name">
+                    {s.command ? `/${s.name}` : `:${s.name}:`} <span class="command-usage">{s.command?.usage}</span>
+                  </span>
+                  <Show when={s.command}>
+                    <span class="emoji-suggest-pack">{s.command!.about}</span>
+                  </Show>
                   <Show when={s.custom}>
                     <span class="emoji-suggest-pack">{s.custom!.pack}</span>
                   </Show>

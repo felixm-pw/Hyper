@@ -14,6 +14,8 @@ import { closeContextMenu, openContextMenu, type MenuItem } from "@/components/o
 import { quickReactions, usedReaction, type ReactionChoice } from "@/features/chat/messages/reactions";
 import EmojiPicker, { ReactionIcon } from "@/features/emoji/EmojiPicker";
 import Icon from "@/components/icons/Icon";
+import GameCard from "@/features/games/GameCard";
+import { readGame } from "@/features/games/games";
 
 /** `item` is the first message of a new day (or the first one loaded). */
 export function startsDay(prev: Item | undefined, item: Item): boolean {
@@ -184,6 +186,7 @@ export default function Message(props: {
     const emojis = props.emojis;
     return renderMessageHtml(plainBody(), code => emojis?.find(e => e.shortcode === code)?.url);
   });
+  const game = createMemo(() => props.item.kind === "text" ? readGame(props.item.game) : undefined, undefined, { equals: (a, b) => a?.id === b?.id });
   // Emoji on their own: shown big, no bubble. Fewer emoji, bigger.
   const jumbo = createMemo(() => emojiOnlyCount(props.item, messageHtml()));
   const jumboSize = () => (jumbo() === 1 ? 64 : jumbo() <= 3 ? 48 : 40);
@@ -277,6 +280,7 @@ export default function Message(props: {
         grouped: !!props.grouped,
         followed: !!props.followed,
         jumbo: jumbo() > 0,
+        game: !!game(),
         editing: !!props.editing,
         compact: compact(),
       }}
@@ -356,6 +360,7 @@ export default function Message(props: {
             case "file":
               return <FileCard item={it} onError={props.onError} />;
             default:
+              if (game()) return <GameCard game={game()!} sender={it.sender} name={it.senderName ?? it.sender} own={it.own} animate={props.animate} />;
               // Only platform-sanitised or locally generated markup reaches this span.
               return (
                 <>

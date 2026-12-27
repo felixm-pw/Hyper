@@ -1,6 +1,7 @@
 import { emojiHtml, textContent } from "./emoji";
-import { EventType, ReceiptType, RelationType, type MatrixEvent, type Room } from "matrix-js-sdk";
+import { EventType, MsgType, ReceiptType, RelationType, type MatrixEvent, type Room } from "matrix-js-sdk";
 import type { Item, Reaction, TimelinePatch } from "@/types";
+import { GAME_FIELD } from "@/features/games/games";
 import type { ClientApi } from "../contracts";
 import { client } from "./session";
 import { cachedImage, download } from "./media";
@@ -26,7 +27,9 @@ function rows(r: Room) {
     }
     if (!["m.room.message", "m.room.encrypted", "m.sticker"].includes(e.getType())) continue;
     const deleted = e.isRedacted();
-    const b = deleted ? {} : e.getContent();
+    // As first sent for a /roll or /flip, or an edit could change the result.
+    const original = deleted ? {} : e.getOriginalContent();
+    const b = deleted ? {} : original[GAME_FIELD] ? original : e.getContent();
     const type = text(b.msgtype).slice(2);
     const kind: Item["kind"] = deleted
       ? "deleted"
@@ -42,6 +45,7 @@ function rows(r: Room) {
     const parent = reply ? byId.get(reply) : undefined;
     const body = text(b.body);
     const file = text(b.filename);
+    const game = kind === "text" ? b[GAME_FIELD] : undefined;
     const item: Item = {
       id,
       target: id,
@@ -57,7 +61,8 @@ function rows(r: Room) {
         .filter((x) => x.type === ReceiptType.Read && x.userId !== me)
         .map((x) => x.userId),
       senderName: e.sender?.name,
-      editable: valid && own && ["text", "emote"].includes(kind),
+      game,
+      editable: valid && own && !game && ["text", "emote"].includes(kind),
       deletable: own && valid,
       replyable: valid,
       width: Number(b.info?.w) || undefined,
@@ -82,6 +87,7 @@ function rows(r: Room) {
     const item = rel?.event_id ? byId.get(rel.event_id) : undefined;
     if (!rel || !item || item.kind === "deleted" || e.isRedacted()) continue;
     if (rel.rel_type === RelationType.Replace && item.sender === e.getSender()) {
+      if (item.game) continue; // a roll stays as it fell
       const edit = e.getContent()["m.new_content"];
       item.body = text(edit?.body);
       item.html = emojiHtml(item.body, edit, refreshImages);
@@ -160,6 +166,7 @@ export const timeline: Pick<
   | "closeRoom"
   | "loadOlder"
   | "sendText"
+  | "sendGame"
   | "sendReply"
   | "editMessage"
   | "toggleReaction"
@@ -190,6 +197,15 @@ export const timeline: Pick<
   },
   async sendText(id, body) {
     await client().sendMessage(id, textContent(body));
+  },
+  async sendGame(id, body, game, replyTo) {
+    const content = {
+      msgtype: MsgType.Text as const,
+      body,
+      [GAME_FIELD]: game,
+      ...(replyTo ? { "m.relates_to": { "m.in_reply_to": { event_id: replyTo } } } : {}),
+    };
+    await client().sendMessage(id, content);
   },
   async sendReply(id, target, body) {
     await client().sendMessage(id, {

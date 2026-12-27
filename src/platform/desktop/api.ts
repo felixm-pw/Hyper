@@ -80,6 +80,8 @@ export const api = {
   saveDraft: (userId: string, roomId: string, text: string) => invoke<void>("save_draft", { userId, roomId, text }),
   loadOlder: (roomId: string) => invoke<boolean>("load_older", { roomId }),
   sendText: (roomId: string, text: string) => invoke<void>("send_text", { roomId, text }),
+  sendGame: (roomId: string, body: string, game: object, replyTo?: string) =>
+    invoke<void>("send_game", { roomId, body, game, replyTo: replyTo ?? null }),
   /** "default" drops your own rule for the chat. */
   setNotifyMode: (roomId: string, mode: NotifyMode | "default") => invoke<void>("set_notify_mode", { roomId, mode }),
   /** Reply to a message (its Item.target). */

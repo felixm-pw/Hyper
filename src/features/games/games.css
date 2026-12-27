@@ -1,0 +1,38 @@
+/* /roll and /flip cards. The card is the bubble. */
+.msg.game .body, .msg.game.own .body { background: none; padding: 0; }
+.msg.compact.game .body { padding: 2px 0; }
+.game-card {
+  position: relative; display: flex; align-items: center; gap: 14px; width: 240px; max-width: 100%;
+  box-sizing: border-box; padding: 10px 20px 10px 12px; border-radius: 14px;
+  border: 1px solid color-mix(in oklab, var(--accent-bright) 32%, var(--border));
+  background: color-mix(in oklab, var(--accent-bright) 7%, var(--panel-2));
+}
+.game-text { display: flex; flex-direction: column; min-width: 0; }
+.game-text small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-text strong {
+  height: 1.25em; font-size: 26px; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: pre;
+  transform-origin: left center;
+}
+.game-card.landed strong { animation: game-land 420ms var(--ease-out); }
+@keyframes game-land { 30% { transform: scale(1.09); } }
+
+.game-reels { display: flex; height: 1.25em; }
+.game-reel {
+  display: block; height: 1.25em; overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+.game-strip { display: block; will-change: transform; }
+.game-strip > span { display: block; height: 1.25em; min-width: 1ch; }
+
+.game-piece { flex: none; width: 60px; height: 60px; overflow: visible; }
+.game-shadow { fill: #000; }
+/* the die and the coin share one set of colours */
+.game-die polygon { fill: var(--accent); stroke: color-mix(in oklab, var(--accent), #fff 22%); stroke-width: .9; stroke-linejoin: round; }
+.game-coin-edge { fill: color-mix(in oklab, var(--accent), #000 38%); }
+.game-coin-face { fill: color-mix(in oklab, var(--accent), #fff 22%); }
+.game-coin-ring { fill: var(--accent); stroke: color-mix(in oklab, var(--accent), #000 22%); stroke-width: 1.4; }
+.game-coin-letter { fill: var(--accent-text); font-size: 22px; font-weight: 800; }
+
+/* the list of / commands (autocomplete.css has the rest) */
+.emoji-suggest-icon .ri { color: var(--accent-bright); }
+.command-usage { color: var(--muted); font-weight: 400; }

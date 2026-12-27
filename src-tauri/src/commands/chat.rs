@@ -414,6 +414,30 @@ pub(crate) async fn send_text(
     Ok(())
 }
 
+/// A /roll or /flip: a text message with its result as data too (games.ts).
+#[tauri::command]
+pub(crate) async fn send_game(
+    state: State<'_, AppState>,
+    room_id: String,
+    body: String,
+    game: serde_json::Value,
+    reply_to: Option<String>,
+) -> CmdResult<()> {
+    use matrix_sdk_ui::timeline::TimelineEventItemId;
+    let room = current_client(&state)?
+        .get_room(&parse_room_id(&room_id)?)
+        .ok_or("Unknown chat")?;
+    let mut content = serde_json::json!({ "msgtype": "m.text", "body": body, timeline::GAME_FIELD: game });
+    if let Some(target) = reply_to {
+        let TimelineEventItemId::EventId(id) = parse_target(&target)? else {
+            return Err("Wait for the original message to send before replying.".into());
+        };
+        content["m.relates_to"] = serde_json::json!({ "m.in_reply_to": { "event_id": id } });
+    }
+    room.send_raw("m.room.message", content).await.map_err(err)?;
+    Ok(())
+}
+
 /// Raw-bytes upload (images, voice notes). Metadata comes in headers so the
 /// body doesn't need to be JSON-encoded:
 ///   x-room-id, x-file-name (URI-encoded), x-mime

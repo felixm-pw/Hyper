@@ -37,6 +37,8 @@ export type Item = {
   reactions?: Reaction[];
   /** The message this one replies to. */
   replyTo?: ReplyTo | null;
+  /** A /roll or /flip, as the sender wrote it: check it with readGame. */
+  game?: unknown;
 };
 /** Everyone who reacted to a message with one emoji. */
 export type Reaction = {

@@ -62,7 +62,12 @@ pub struct Item {
     reactions: Vec<Reaction>,
     /// The message this one replies to.
     reply_to: Option<ReplyTo>,
+    /// A /roll or /flip, as the sender wrote it (the frontend checks it).
+    game: Option<serde_json::Value>,
 }
+
+/// Extra field on a /roll or /flip message. Also in games.ts.
+pub const GAME_FIELD: &str = "io.hyper.game";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -230,6 +235,7 @@ fn map(item: &TimelineItem, media: &MediaRegistry, own_user: Option<&UserId>) ->
         height: None,
         reactions: reactions(ev, own_user),
         reply_to: None,
+        game: None,
     };
 
     // State events, membership changes etc. are hidden for now.
@@ -294,6 +300,14 @@ fn map(item: &TimelineItem, media: &MediaRegistry, own_user: Option<&UserId>) ->
             out.kind = "text";
             out.html = sanitized(&c.formatted);
             out.editable = ev.is_editable();
+            // Read from the original: a roll stays as it fell, whatever edits say.
+            if let Some((game, body)) = ev.original_json().and_then(|raw| game(raw.json().get())) {
+                out.game = Some(game);
+                out.body = body;
+                out.html = None;
+                out.edited = false;
+                out.editable = false;
+            }
         }
         MessageType::Emote(c) => {
             out.kind = "emote";
@@ -352,6 +366,27 @@ fn map(item: &TimelineItem, media: &MediaRegistry, own_user: Option<&UserId>) ->
         _ => {}
     }
     Some(out)
+}
+
+/// The game data and text of a /roll or /flip message, from its JSON.
+fn game(event: &str) -> Option<(serde_json::Value, String)> {
+    if !event.contains(GAME_FIELD) {
+        return None; // nearly every message: don't parse it again
+    }
+    let mut event: serde_json::Value = serde_json::from_str(event).ok()?;
+    let content = event.get_mut("content")?;
+    let game = content.get_mut(GAME_FIELD)?.take();
+    let body = content.get("body")?.as_str()?.to_owned();
+    game.is_object().then_some((game, body))
+}
+
+#[test]
+fn reads_games() {
+    let event = r#"{"content":{"msgtype":"m.text","body":"rolled 4","io.hyper.game":{"type":"roll","result":4}}}"#;
+    let (data, body) = game(event).unwrap();
+    assert_eq!((data["result"].as_u64(), body.as_str()), (Some(4), "rolled 4"));
+    assert!(game(r#"{"content":{"body":"io.hyper.game"}}"#).is_none());
+    assert!(game(r#"{"content":{"body":"x","io.hyper.game":7}}"#).is_none());
 }
 
 fn sanitized(formatted: &Option<FormattedBody>) -> Option<String> {

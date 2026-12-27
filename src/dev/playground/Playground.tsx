@@ -15,6 +15,7 @@ import NewChat from "@/features/chat/NewChat";
 import FxTextarea, { type FxHandle } from "@/components/controls/FxTextarea";
 import { draftFor, saveDraft } from "@/dev/playground/drafts";
 import Icon from "@/components/icons/Icon";
+import { gameText, runCommand } from "@/features/games/games";
 import Message, { continues, DayDivider, startsDay } from "@/features/chat/messages/Message";
 import RoomList, { EmptyChats } from "@/features/chat/sidebar/RoomList";
 import Lobby from "@/features/spaces/Lobby";
@@ -725,6 +726,9 @@ export default function Playground() {
   function send() {
     const body = text().trim();
     if (!body && !files.pending().length) return;
+    const command = files.pending().length ? null : runCommand(body);
+    setError(command && "error" in command ? command.error : null);
+    if (command && "error" in command) return;
     for (const p of files.take()) {
       push({
         ...msg(true, p.file.name),
@@ -740,12 +744,16 @@ export default function Playground() {
     const r = replying();
     setReplying(null);
     push({
-      ...msg(true, body),
+      ...msg(true, command ? gameText(command.game) : body),
+      ...(command ? { game: command.game, editable: false } : {}),
       replyTo: r && { target: r.target!, sender: r.sender, senderName: r.senderName, body: r.kind === "image" ? "Photo" : r.body, kind: r.kind },
     });
     const room = current();
     if (room && !room.channel) bumpRoom(room.id);
-    setTimeout(() => push(msg(false, "nice ✨")), 900);
+    // They play along.
+    const theirs = command && runCommand(body);
+    if (theirs && "game" in theirs) setTimeout(() => push({ ...msg(false, gameText(theirs.game)), game: theirs.game }), 2200);
+    else setTimeout(() => push(msg(false, "nice ✨")), 900);
   }
 
   return (

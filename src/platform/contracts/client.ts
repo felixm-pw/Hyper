@@ -68,6 +68,8 @@ export interface ClientApi {
   saveDraft: (userId: string, roomId: string, text: string) => Promise<void>;
   loadOlder: (roomId: string) => Promise<boolean>;
   sendText: (roomId: string, text: string) => Promise<void>;
+  /** A /roll or /flip: `body` for other apps, `game` for Hyper's card. */
+  sendGame: (roomId: string, body: string, game: object, replyTo?: string) => Promise<void>;
   /** "default" drops your own rule for the chat. */
   setNotifyMode: (roomId: string, mode: NotifyMode | "default") => Promise<void>;
   /** Reply to a message (its Item.target). */

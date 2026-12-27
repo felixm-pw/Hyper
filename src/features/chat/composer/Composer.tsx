@@ -3,6 +3,7 @@ import type { createRoomDrafts } from "@/features/chat/composer/roomDrafts";
 import { api } from "@/platform";
 import { errorText } from "@/utils/errorText";
 import type { Emoji, Item, PackImage } from "@/types";
+import { gameText, runCommand } from "@/features/games/games";
 
 import FxTextarea, { type FxHandle } from "@/components/controls/FxTextarea";
 import Icon from "@/components/icons/Icon";
@@ -120,10 +121,18 @@ export default function Composer(props: {
     );
   }
 
+  let badCommand = false; // its help is showing
   async function send() {
     const body = text().trim();
     if (!body && !pending().length) return;
     const roomId = props.roomId;
+    const command = pending().length ? null : runCommand(body);
+    if (command && "error" in command) {
+      badCommand = true;
+      return props.onError(command.error); // left in the box to fix
+    }
+    if (badCommand) props.onError(null);
+    badCommand = false;
     const sending = files.take();
     if (body) fx?.launch();
     setText("");
@@ -147,7 +156,8 @@ export default function Composer(props: {
     }
     if (!body || sending.length) return;
     try {
-      if (replyTo) await api.sendReply(roomId, replyTo.target!, body);
+      if (command) await api.sendGame(roomId, gameText(command.game), command.game, replyTo?.target);
+      else if (replyTo) await api.sendReply(roomId, replyTo.target!, body);
       else await api.sendText(roomId, body);
     } catch (e) {
       props.onError(errorText(e));

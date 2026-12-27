@@ -134,6 +134,7 @@ pub fn run() {
             commands::directory::create_dm,
             commands::chat::load_older,
             commands::chat::send_text,
+            commands::chat::send_game,
             commands::chat::send_attachment,
             commands::packs::list_emojis,
             commands::packs::emoji_packs,

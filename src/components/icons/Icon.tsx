@@ -2,6 +2,8 @@
 // so only the icons used here end up in the bundle. They draw with
 // currentColor, so they follow the button's text colour.
 
+import dice from "remixicon/icons/Game & Sports/dice-line.svg?raw";
+import coin from "remixicon/icons/Finance/copper-coin-line.svg?raw";
 import emotion from "remixicon/icons/User & Faces/emotion-line.svg?raw";
 import attachment from "remixicon/icons/Editor/attachment-2.svg?raw";
 import mic from "remixicon/icons/Media/mic-line.svg?raw";
@@ -67,7 +69,7 @@ import skipNext from "remixicon/icons/Media/skip-forward-fill.svg?raw";
 import volumeMute from "remixicon/icons/Media/volume-mute-line.svg?raw";
 
 const icons = {
-  emotion, attachment, mic, stop, send, search, gallery, close, link, voice, file,
+  dice, coin, emotion, attachment, mic, stop, send, search, gallery, close, link, voice, file,
   settings, user, shield, key, eye, folder, arrowDown, chevronRight, chatNew, flag, video, videoOff, share, fullscreen, fullscreenExit, devices, palette, info, copy, check, logout, imageAdd, trash,
   github, star, fork, youtube, play, phone, userAdd, pause, edit, volume, chats, hashtag,
   micOff, headphone, add, code, reply, bell, bellOff, download, filePdf, fileGeneric, fileZip, fileText, external, upload,
