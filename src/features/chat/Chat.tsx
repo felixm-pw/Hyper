@@ -44,7 +44,8 @@ import { Face, RoomHeader } from "@/features/chat/sidebar/RoomFace";
 import MediaPanel from "@/features/media/MediaPanel";
 import { ListenBar, ListenButton, ListenPaneHost } from "@/features/listen/ListenTogether";
 import { ListenPlayer } from "@/features/listen/ListenPlayer";
-import { followListening, matrixBackend } from "@/features/listen/listening";
+import { closePane as closeListen, followListening, matrixBackend, paneOpen as listenOpen } from "@/features/listen/listening";
+import { oneOpen } from "@/utils/oneOpen";
 import RoomSettings, { type RoomSettingsApi } from "@/features/chat/RoomSettings";
 import { CallButton, CallHost } from "@/features/calls/CallStage";
 import { activeCall, inFakeCall, toggleFakeCamera, toggleFakeScreen, answer, decline, followCalls, inCall, joinVoice, onCallError, simulateIncoming } from "@/features/calls/call";
@@ -89,6 +90,13 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
     setChatSetOpen(false); setChatSetShown(false);
     setServerSetOpen(false); setServerSetShown(false);
   };
+  oneOpen(
+    [() => search() === "open", closeSearch],
+    [listenOpen, closeListen],
+    [mediaOpen, () => setMediaOpen(false)],
+    [chatSetOpen, () => setChatSetOpen(false)],
+    [serverSetOpen, () => setServerSetOpen(false)],
+  );
   const roomSettingsApi: RoomSettingsApi = {
     details: api.roomDetails,
     rename: api.setRoomName,
@@ -307,6 +315,8 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
     goToAccepted();
   });
   const [notificationsOpen, setNotificationsOpen] = createSignal(false);
+  // Listen together is over every page: going to another one closes it.
+  createEffect(on([() => current()?.id, () => settings() !== null, lobby, notificationsOpen], closeListen, { defer: true }));
   /** Just accepted: go there once it shows up (the server on the rail, the chat in the list). */
   let accepted: Invite | null = null;
   function goToAccepted() {
@@ -594,11 +604,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                   canManage()
                     ? () => {
                         setServerSetOpen(!serverSetOpen());
-                        if (serverSetOpen()) {
-                          setServerSetShown(true);
-                          setMediaOpen(false);
-                          setChatSetOpen(false);
-                        }
+                        if (serverSetOpen()) setServerSetShown(true);
                       }
                     : undefined
                 }
@@ -729,21 +735,14 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                   <button class="icon glass" title="Search messages" aria-label="Search messages"
                     data-search-toggle aria-pressed={search() === "open"} onClick={() => {
                       if (search() === "open") return closeSearch();
-                      setMediaOpen(false);
-                      setChatSetOpen(false);
-                      setServerSetOpen(false);
                       setSearch("open");
                     }}>
                     <Icon name="search" />
                   </button>
-                  <ListenButton roomId={room.id} name={room.name} onPress={closeSearch} />
+                  <ListenButton roomId={room.id} name={room.name} />
                   <button class="icon glass" title="Media" data-media-toggle aria-pressed={mediaOpen()} onClick={() => {
                     setMediaOpen(!mediaOpen());
-                    if (mediaOpen()) {
-                      closeSearch();
-                      setMediaShown(true);
-                      setChatSetOpen(false);
-                    }
+                    if (mediaOpen()) setMediaShown(true);
                   }}>
                     <Icon name="gallery" />
                   </button>
@@ -755,12 +754,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                       aria-pressed={chatSetOpen()}
                       onClick={() => {
                         setChatSetOpen(!chatSetOpen());
-                        if (chatSetOpen()) {
-                          closeSearch();
-                          setChatSetShown(true);
-                          setMediaOpen(false);
-                          setServerSetOpen(false);
-                        }
+                        if (chatSetOpen()) setChatSetShown(true);
                       }}
                     >
                       <Icon name="settings" />

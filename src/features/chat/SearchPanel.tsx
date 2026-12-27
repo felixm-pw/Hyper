@@ -2,7 +2,6 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "so
 import Icon from "@/components/icons/Icon";
 import { createPanelMotion, reducedMotion } from "@/motion";
 import type { Item } from "@/types";
-import { onClickOutside } from "@/utils/clickOutside";
 import "./search.css";
 
 const PAGE = 50;
@@ -37,7 +36,6 @@ export default function SearchPanel(props: {
   let timer: ReturnType<typeof setTimeout>;
 
   createPanelMotion(() => panel, props);
-  onClickOutside(() => [panel], props.onClose, "[data-search-toggle], .jump-latest");
   createEffect(() => {
     if (props.open) input.focus({ preventScroll: true });
     else generation++;

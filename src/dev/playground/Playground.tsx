@@ -46,7 +46,8 @@ import { Face, RoomHeader } from "@/features/chat/sidebar/RoomFace";
 import MediaPanel from "@/features/media/MediaPanel";
 import { ListenBar, ListenButton, ListenPaneHost } from "@/features/listen/ListenTogether";
 import { ListenPlayer } from "@/features/listen/ListenPlayer";
-import { followListening } from "@/features/listen/listening";
+import { closePane as closeListen, followListening, paneOpen as listenOpen } from "@/features/listen/listening";
+import { oneOpen } from "@/utils/oneOpen";
 import { fakeListenBackend } from "@/dev/fixtures/fakeListen";
 import { CallButton, CallHost } from "@/features/calls/CallStage";
 import { activeCall, inFakeCall, toggleFakeCamera, toggleFakeScreen, answer, decline, inCall, joinVoice, simulateIncoming, simulateMembers, useFakeCalls } from "@/features/calls/call";
@@ -436,7 +437,19 @@ export default function Playground() {
     const d = detailsFor(id);
     return d.canRename || d.canSetAvatar || d.canSetTopic;
   };
+  oneOpen(
+    [listenOpen, closeListen],
+    [mediaOpen, () => setMediaOpen(false)],
+    [chatSetOpen, () => setChatSetOpen(false)],
+    [serverSetOpen, () => setServerSetOpen(false)],
+  );
   createEffect(on(server, () => (setServerSetOpen(false), setServerSetShown(false))));
+  // Going to another chat or page closes the panes.
+  createEffect(on([() => current()?.id, () => settings() !== null, lobby, notificationsOpen], () => {
+    closeListen();
+    setMediaOpen(false); setMediaShown(false);
+    setChatSetOpen(false); setChatSetShown(false);
+  }, { defer: true }));
   // Fake "Mira is typing": on for a few seconds, off for a few.
   const [peerTyping, setPeerTyping] = createSignal<string[]>([]);
   const typingTimer = setInterval(() => setPeerTyping((t) => (t.length ? [] : ["Mira"])), 3500);
@@ -790,11 +803,7 @@ export default function Playground() {
                   canManage()
                     ? () => {
                         setServerSetOpen(!serverSetOpen());
-                        if (serverSetOpen()) {
-                          setServerSetShown(true);
-                          setMediaOpen(false);
-                          setChatSetOpen(false);
-                        }
+                        if (serverSetOpen()) setServerSetShown(true);
                       }
                     : undefined
                 }
@@ -949,10 +958,7 @@ export default function Playground() {
                   <ListenButton roomId={room.id} name={room.name} />
                   <button class="icon glass" title="Media" data-media-toggle aria-pressed={mediaOpen()} onClick={() => {
                     setMediaOpen(!mediaOpen());
-                    if (mediaOpen()) {
-                      setMediaShown(true);
-                      setChatSetOpen(false);
-                    }
+                    if (mediaOpen()) setMediaShown(true);
                   }}>
                     <Icon name="gallery" />
                   </button>
@@ -964,10 +970,7 @@ export default function Playground() {
                       aria-pressed={chatSetOpen()}
                       onClick={() => {
                         setChatSetOpen(!chatSetOpen());
-                        if (chatSetOpen()) {
-                          setChatSetShown(true);
-                          setMediaOpen(false);
-                        }
+                        if (chatSetOpen()) setChatSetShown(true);
                       }}
                     >
                       <Icon name="settings" />

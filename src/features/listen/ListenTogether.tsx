@@ -7,7 +7,6 @@ import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid
 import Icon from "@/components/icons/Icon";
 import { createPanelMotion } from "@/motion";
 import { errorText } from "@/utils/errorText";
-import { onClickOutside } from "@/utils/clickOutside";
 import { blocked, duration, videoSlot } from "./ListenPlayer";
 import {
   addLink, changeVolume, closePane, error, join, joinedIn, leave, level, look, mine, paneGone, paneOpen, paneShown,
@@ -30,7 +29,7 @@ const names = (roomId: string, ids: string[]) => {
 };
 
 /** The music button in a chat's header: lit while someone's listening there. */
-export function ListenButton(props: { roomId: string; name: string; onPress?: () => void }) {
+export function ListenButton(props: { roomId: string; name: string }) {
   const listeners = () => look(props.roomId).listeners;
   const label = () => listeners().length
     ? `Listen together: ${names(props.roomId, listeners())} listening`
@@ -38,7 +37,7 @@ export function ListenButton(props: { roomId: string; name: string; onPress?: ()
   return (
     <button class="icon glass" classList={{ "listen-live": listeners().length > 0 }}
       title={label()} aria-label={label()} data-listen-toggle aria-pressed={paneOpen()}
-      onClick={() => { props.onPress?.(); togglePane({ id: props.roomId, name: props.name }); }}>
+      onClick={() => togglePane({ id: props.roomId, name: props.name })}>
       <Icon name="music" />
     </button>
   );
@@ -53,7 +52,6 @@ function ListenPane(props: { open: boolean; onGone: () => void }) {
   // The page changed under it while it was sliding away: don't slide back in.
   onMount(() => { if (!props.open) props.onGone(); });
   const close = () => props.open && closePane();
-  onClickOutside(() => [panel], close, "[data-listen-toggle], .listen-player");
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !e.defaultPrevented) close();
   };
@@ -88,6 +86,7 @@ function ListenPane(props: { open: boolean; onGone: () => void }) {
     <div class="media-panel listen-pane" ref={panel} role="dialog" aria-label="Listen together">
       <div class="media-head room-settings-head">
         <span class="media-title">Listen together</span>
+        <button class="icon small" aria-label="Close Listen together" onClick={closePane}><Icon name="close" /></button>
       </div>
       {/* doesn't scroll: the video floats over it */}
       <section class="listen-now">

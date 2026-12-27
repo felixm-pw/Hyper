@@ -11,7 +11,6 @@ import { linkMenuItems, mediaMenuItems, openMedia } from "@/features/media/media
 import Icon from "@/components/icons/Icon";
 import { createPanelMotion, duration, EASE, play } from "@/motion";
 import { createRevealer } from "@/motion/reveal";
-import { onClickOutside } from "@/utils/clickOutside";
 
 const TABS = [
   { key: "images", label: "Images" },
@@ -127,9 +126,6 @@ export default function MediaPanel(props: {
   createPanelMotion(() => panel, props);
   const close = () => props.open && props.onClose();
 
-  // A press anywhere else closes it too (the Media button toggles it itself).
-  onClickOutside(() => [panel], close, "[data-media-toggle]");
-
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
     close(); // an open image catches Esc first (see Lightbox)
@@ -185,6 +181,7 @@ export default function MediaPanel(props: {
     <div class="media-panel" ref={panel} role="dialog" aria-label="Media">
       <header class="media-head">
         <span class="media-title">Media</span>
+        <button class="icon small" aria-label="Close media" onClick={props.onClose}><Icon name="close" /></button>
       </header>
 
       <div class="media-tabs" ref={tabsEl} role="tablist">

@@ -15,7 +15,6 @@ import type { Member, Room, RoomDetails } from "@/types";
 import CropEditor, { cropImage, type Crop } from "@/features/media/CropEditor";
 import Icon from "@/components/icons/Icon";
 import { createPanelMotion } from "@/motion";
-import { onClickOutside } from "@/utils/clickOutside";
 import { Avatar, Backdrop, createAvatar, fallbackColor } from "@/features/chat/sidebar/RoomFace";
 
 const AVATAR_PX = 512;
@@ -79,7 +78,6 @@ export default function RoomSettings(props: {
 
   createPanelMotion(() => panel, props);
   const close = () => props.open && !cropping() && props.onClose();
-  onClickOutside(() => [panel], close, "[data-room-settings-toggle], .crop-modal");
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !e.defaultPrevented) close();
   };
@@ -255,6 +253,7 @@ export default function RoomSettings(props: {
     <div class="media-panel room-settings" ref={panel} role="dialog" aria-label={title()}>
       <div class="media-head room-settings-head">
         <span class="media-title">{title()}</span>
+        <button class="icon small" aria-label="Close settings" onClick={props.onClose}><Icon name="close" /></button>
       </div>
       <div class="room-settings-body">
         <Show when={details()} fallback={
