@@ -1,7 +1,7 @@
 import { Channel as IpcChannel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
-  CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
+  StickerMessage, CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
   JoinedSpace, NotifyMode, Packs, Person, Profile,
   RecoveryState, Room, RoomDetails, Server, Session, SevenTvImported,
   SevenTvPreview, SyncState, TimelinePatch, UserPreview, VerificationEvent,
@@ -148,6 +148,7 @@ export const api = {
     if (!match || match[1] === "." || match[1] === "..") return null;
     return `${convertFileSrc("p", "media")}/${match[1]}/${match[2]}`;
   },
+  sendSticker: (roomId: string, content: StickerMessage) => invoke<void>("send_sticker", { roomId, content }),
   listEmojis: () => invoke<Emoji[]>("list_emojis"),
 
   /** Set up key backup and a Security Key (returns the key, to show once).
@@ -165,6 +166,11 @@ export const api = {
 };
 
 export const emojiPacks: EmojiPackApi = {
+  signalFile: (id, sticker, alternate = false) => invoke<ArrayBuffer>("signal_file", { id, sticker, alternate }),
+  uploadSticker: async ({ file }) => invoke<string>("upload_sticker", new Uint8Array(await file.arrayBuffer()), {
+    headers: { "x-mime": file.type },
+  }),
+  saveStickers: (stickers) => invoke<Packs>("save_stickers", { stickers }),
   packs: () => invoke<Packs>("emoji_packs"),
   add: async (file, shortcode, width, height) => {
     const bytes = new Uint8Array(await file.arrayBuffer());

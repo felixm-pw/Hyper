@@ -2,11 +2,11 @@ import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
 import type { createRoomDrafts } from "@/features/chat/composer/roomDrafts";
 import { api } from "@/platform";
 import { errorText } from "@/utils/errorText";
-import type { Emoji, Item } from "@/types";
+import type { Emoji, Item, PackImage } from "@/types";
 
 import FxTextarea, { type FxHandle } from "@/components/controls/FxTextarea";
 import Icon from "@/components/icons/Icon";
-import EmojiPicker from "@/features/emoji/EmojiPicker";
+import ComposerPicker from "@/features/stickers/ComposerPicker";
 import { createEmojiAutocomplete } from "@/features/chat/composer/EmojiAutocomplete";
 import type { ReactionChoice } from "@/features/chat/messages/reactions";
 import { onClickOutside } from "@/utils/clickOutside";
@@ -166,6 +166,24 @@ export default function Composer(props: {
     input.selectionStart = input.selectionEnd = start + code.length;
   }
 
+  async function sendSticker(image: PackImage) {
+    const reply = props.replyTo;
+    const room = props.roomId;
+    setPicker(false);
+    try {
+      const { w, h, mimetype, size } = image.info ?? {};
+      const eventId = reply?.target?.replace(/^e:/, "");
+      if (reply && !eventId?.startsWith("$")) throw Error("Wait for the original message to send before replying.");
+      await api.sendSticker(room, {
+        body: image.shortcode, url: image.mxc, info: { w, h, mimetype, size },
+        ...(eventId ? { "m.relates_to": { "m.in_reply_to": { event_id: eventId } } } : {}),
+      });
+      if (reply && props.replyTo === reply && props.roomId === room) props.onCancelReply?.();
+    } catch (error) {
+      props.onError(errorText(error));
+    }
+  }
+
   async function upload(
     file: Blob,
     name: string,
@@ -247,7 +265,7 @@ export default function Composer(props: {
             pickerFx.ref(e);
           }}
         >
-          <EmojiPicker emojis={props.emojis} onPick={insertEmoji} />
+          <ComposerPicker emojis={props.emojis} onPick={insertEmoji} onSticker={sendSticker} />
         </div>
       </Show>
 

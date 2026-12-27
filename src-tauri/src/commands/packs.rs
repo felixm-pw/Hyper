@@ -67,6 +67,7 @@ pub(crate) async fn emoji_add(
         &client,
         &shortcode,
         emoji::NewImage {
+            sticker: false,
             mxc: uploaded.content_uri.to_string(),
             mime: mime_text,
             size,
@@ -137,4 +138,141 @@ pub(crate) async fn emoji_remove(
     let client = current_client(&state)?;
     emoji::remove(&client, &shortcode).await?;
     Ok(after_emoji_edit(&state, &client).await)
+}
+
+// Stage individual uploads, then edit the entire personal pack just once.
+#[tauri::command]
+pub(crate) async fn upload_sticker(
+    request: tauri::ipc::Request<'_>,
+    state: State<'_, AppState>,
+) -> CmdResult<String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Expected sticker bytes".into());
+    };
+    let mime = request
+        .headers()
+        .get("x-mime")
+        .and_then(|s| s.to_str().ok())
+        .unwrap_or("");
+    if !matches!(
+        mime,
+        "image/png" | "image/gif" | "image/webp" | "image/jpeg"
+    ) || bytes.len() > 4 * 1024 * 1024
+    {
+        return Err("Unsupported sticker".into());
+    }
+    let client = current_client(&state)?;
+    let response = client
+        .media()
+        .upload(&mime.parse().map_err(err)?, bytes.clone(), None)
+        .await
+        .map_err(err)?;
+    Ok(response.content_uri.to_string())
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct SavedSticker {
+    shortcode: String,
+    mxc: String,
+    source: String,
+    info: StickerInfo,
+}
+
+#[derive(serde::Deserialize)]
+struct StickerInfo {
+    w: u32,
+    h: u32,
+    size: usize,
+    mimetype: String,
+}
+
+#[tauri::command]
+pub(crate) async fn save_stickers(
+    state: State<'_, AppState>,
+    stickers: Vec<SavedSticker>,
+) -> CmdResult<emoji::Packs> {
+    let client = current_client(&state)?;
+    let images = stickers
+        .into_iter()
+        .map(|s| {
+            (
+                s.shortcode,
+                emoji::NewImage {
+                    sticker: true,
+                    mxc: s.mxc,
+                    mime: s.info.mimetype,
+                    size: s.info.size,
+                    width: Some(s.info.w),
+                    height: Some(s.info.h),
+                    source: Some(s.source),
+                },
+            )
+        })
+        .collect();
+    emoji::add_many(&client, images).await?;
+    Ok(emoji::packs(&client).await)
+}
+
+#[tauri::command]
+pub(crate) async fn send_sticker(
+    state: State<'_, AppState>,
+    room_id: String,
+    content: serde_json::Value,
+) -> CmdResult<()> {
+    let client = current_client(&state)?;
+    let room = client
+        .get_room(&crate::parse_room_id(&room_id)?)
+        .ok_or("Unknown chat")?;
+    room.send_raw("m.sticker", content).await.map_err(err)?;
+    Ok(())
+}
+
+/// Only public directory data and encrypted Signal files. Never accept an
+/// arbitrary URL or a pack key from the frontend.
+#[tauri::command]
+pub(crate) async fn signal_file(
+    id: Option<String>,
+    sticker: Option<u32>,
+    alternate: bool,
+) -> CmdResult<tauri::ipc::Response> {
+    static HTTP: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::new(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .expect("http client")
+    });
+    let (url, limit) = match id {
+        None => (
+            "https://api.signalstickers.org/v2/packs".to_owned(),
+            24 * 1024 * 1024,
+        ),
+        Some(id) => {
+            if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("Invalid pack ID".into());
+            }
+            let host = if alternate {
+                "cdn.signal.org"
+            } else {
+                "cdn-ca.signal.org"
+            };
+            let root = format!("https://{host}/stickers/{id}");
+            match sticker {
+                None => (format!("{root}/manifest.proto"), 256 * 1024),
+                Some(index) => (format!("{root}/full/{index}"), 4 * 1024 * 1024 + 64),
+            }
+        }
+    };
+    let mut response = HTTP.get(url).send().await.map_err(err)?;
+    if !response.status().is_success() {
+        return Err(format!("Sticker download failed ({})", response.status()));
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(err)? {
+        if bytes.len() + chunk.len() > limit {
+            return Err("Sticker download too large".into());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(tauri::ipc::Response::new(bytes))
 }

@@ -68,6 +68,7 @@ Hyper is a lightweight Matrix client for Windows, Linux and the web, with encryp
 <summary><b>Everything else</b></summary>
 
 - Files, images and voice notes, with drag and drop and upload size checks (including matrix.org's Free and Premium limits)
+- [Sticker imports](docs/stickers.md) from SignalStickers, WeChat images, GitHub folders and ZIPs, with a searchable chat picker
 - A media browser for each chat's images, links, videos, voice notes and files
 - A Notifications page to accept or decline invites
 - Per-chat notification modes: all messages, mentions only, or muted

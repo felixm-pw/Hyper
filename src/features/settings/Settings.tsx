@@ -45,7 +45,7 @@ export type Category = "account" | "security" | "emoji" | "appearance" | "audio"
 export const CATEGORIES: { key: Category; label: string; icon: IconName; hint: string }[] = [
   { key: "account", label: "Account", icon: "user", hint: "Profile, Matrix ID, sign out" },
   { key: "security", label: "Security", icon: "shield", hint: "Encryption, key backup, this device" },
-  { key: "emoji", label: "Emoji", icon: "emotion", hint: "Your pack, import from 7TV" },
+  { key: "emoji", label: "Emoji & Stickers", icon: "emotion", hint: "Packs, imports and uploads" },
   { key: "appearance", label: "Appearance", icon: "palette", hint: "Colour, messages, motion and more" },
   { key: "audio", label: "Voice & video", icon: "volume", hint: "Microphone, camera and call volume" },
   { key: "notifications", label: "Notifications", icon: "bell", hint: "Ringtone and message sounds" },

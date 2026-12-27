@@ -1,0 +1,29 @@
+.pack-tabs {
+  display: flex; position: relative; isolation: isolate; padding: 3px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--bg);
+  width: min(100%, 302px); margin: 0 0 16px;
+}
+.pack-tabs::before {
+  content: ""; position: absolute; z-index: -1; inset: 3px auto 3px 3px; width: calc(50% - 3px);
+  border-radius: 9px; background: var(--accent); transition: transform var(--dur-slow) var(--ease-out);
+}
+.pack-tabs.stickers::before { transform: translateX(100%); }
+.pack-tabs button { flex: 1; padding: 7px; border: 0; background: transparent; font-size: 13px; font-weight: 600; color: var(--muted); }
+.pack-tabs button[aria-pressed=true] { color: var(--accent-text); }
+.sticker-import { margin-bottom: 24px; border-radius: 12px; animation: fx-rise var(--dur-slow) var(--ease-out) backwards; }
+.sticker-import.dragging { outline: 2px dashed var(--accent); outline-offset: 6px; }
+.sticker-actions, .sticker-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 12px 0; font-size: 13px; }
+.sticker-confirm { justify-content: flex-end; padding: 0 12px; }
+.sticker-import .seventv-tile img, .sticker-library .emoji-tile img { width: 66px; height: 66px; }
+.sticker-import .seventv-note { line-height: 1.5; }
+.sticker-library .emoji-badge { display: none; }
+.composer-picker { width: 302px; max-width: 100%; }
+.composer-picker .pack-tabs { margin-bottom: 8px; }
+.composer-picker .reaction-picker, .sticker-picker { animation: fx-rise var(--dur) var(--ease-out) backwards; }
+.sticker-picker { height: min(288px, 44vh); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.sticker-grid button { padding: 4px; background: transparent; border-color: transparent; }
+.sticker-grid button:hover { background: var(--panel-2); }
+.sticker-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; transition: transform var(--dur) var(--ease-back); }
+.sticker-grid button:hover img { transform: scale(1.08); }
+.sticker-grid p { grid-column: 1 / -1; text-align: center; padding: 28px 14px; line-height: 1.6; }

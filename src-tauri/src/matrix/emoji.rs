@@ -96,6 +96,9 @@ pub struct PackImage {
     pub url: String,
     /// Sticker-only images can't be typed as :code: (still kept in the pack).
     pub sticker_only: bool,
+    pub sticker: bool,
+    pub source: Option<String>,
+    pub info: Option<Value>,
 }
 
 #[derive(Serialize)]
@@ -112,11 +115,15 @@ fn pack_images(content: &Value) -> Vec<PackImage> {
         .filter_map(|(code, image)| {
             let mxc = image.get("url").and_then(Value::as_str)?;
             let usage = image.get("usage").and_then(Value::as_array).or(pack_usage);
+            let sticker = usage.is_some_and(|u| u.iter().any(|x| x == "sticker"));
             Some(PackImage {
                 shortcode: code.clone(),
                 mxc: mxc.to_owned(),
                 url: media::plain_url(mxc)?,
-                sticker_only: usage.is_some_and(|u| !u.iter().any(|x| x == "emoticon")),
+                sticker_only: sticker && !usage.is_some_and(|u| u.iter().any(|x| x == "emoticon")),
+                sticker,
+                source: image.get(SOURCE_FIELD).and_then(Value::as_str).map(str::to_owned),
+                info: image.get("info").cloned(),
             })
         })
         .collect();
@@ -178,6 +185,7 @@ pub fn clean_shortcode(raw: &str) -> String {
 }
 
 pub struct NewImage {
+    pub sticker: bool,
     pub mxc: String,
     pub mime: String,
     pub size: usize,
@@ -225,6 +233,9 @@ pub async fn add_many(client: &Client, new: Vec<(String, NewImage)>) -> Result<V
                 info["h"] = h.into();
             }
             let mut entry = serde_json::json!({ "url": image.mxc, "info": info });
+            if image.sticker {
+                entry["usage"] = serde_json::json!(["sticker"]);
+            }
             if let Some(source) = image.source {
                 entry[SOURCE_FIELD] = source.into();
             }

@@ -1,15 +1,16 @@
 import { escapeEmojiText, messageHtml, substituteEmoji } from "@/utils/emoji";
 import { Parser } from "htmlparser2";
-import { MsgType } from "matrix-js-sdk";
+import { MatrixError, Method, MsgType } from "matrix-js-sdk";
 import { client } from "./session";
 import { cachedImage, download, upload } from "./media";
-import type { Packs } from "@/types";
+import type { Packs, SavedSticker, StickerUpload } from "@/types";
 type Image = {
   url: string;
   usage?: string[];
+  "net.hyperchat.source"?: string;
   info?: { w?: number; h?: number; mimetype: string; size: number };
 };
-type Pack = { images?: Record<string, Image> };
+type Pack = { pack?: { usage?: string[] }; images?: Record<string, Image> };
 declare module "matrix-js-sdk/lib/@types/event" {
   interface AccountDataEvents {
     "im.ponies.user_emotes": Pack;
@@ -17,41 +18,74 @@ declare module "matrix-js-sdk/lib/@types/event" {
 }
 const type = "im.ponies.user_emotes";
 async function read(): Promise<Pack> {
-  return (await client().getAccountDataFromServer(type)) ?? {};
+  // getAccountDataFromServer can read a stale sync cache after a pack edit.
+  const c = client();
+  try {
+    return await c.http.authedRequest<Pack>(Method.Get,
+      `/user/${encodeURIComponent(c.getUserId()!)}/account_data/${type}`);
+  } catch (error) {
+    if (error instanceof MatrixError && error.errcode === "M_NOT_FOUND") return {};
+    throw error;
+  }
 }
-async function render(pack: Pack): Promise<Packs> {
-  const images = await Promise.all(
-    Object.entries(pack.images ?? {}).map(async ([shortcode, image]) => {
-      const mxc = image.url,
-        url = await download(mxc);
-      return url
-        ? {
-            shortcode,
-            mxc,
-            url,
-            stickerOnly: (image.usage?.includes("sticker") && !image.usage.includes("emoticon")) || false,
-          }
-        : null;
-    }),
-  );
-  return { images: images.filter((i) => i !== null) };
+function packImages(pack: Pack): Packs {
+  const images = Object.entries(pack.images ?? {}).flatMap(([shortcode, image]) => {
+    if (typeof image?.url !== "string" || !image.url.startsWith("mxc://")) return [];
+    const usage = image.usage ?? pack.pack?.usage;
+    const sticker = Array.isArray(usage) && usage.includes("sticker");
+    const stickerOnly = sticker && !usage.includes("emoticon");
+    return [{
+      shortcode, mxc: image.url, url: "", stickerOnly, sticker,
+      info: image.info, source: image["net.hyperchat.source"],
+    }];
+  });
+  return { images };
 }
-async function edit(from: string | null, to: string | null, add?: Image) {
-  const pack = await read();
-  const images = new Map(Object.entries(pack.images ?? {}));
-  if (to !== null && (!/^[\w+-]+$/.test(to) || images.has(to)))
-    throw Error("Choose a unique shortcode using letters, digits, +, - or _");
-  const value = add ?? images.get(from!);
-  if (!value) throw Error("Emoji unavailable");
-  if (from !== null) images.delete(from);
-  if (to !== null) images.set(to, value);
-  const next = { ...pack, images: Object.fromEntries(images) };
-  await client().setAccountData(type, next);
-  return render(next);
+
+// A Matrix account-data update replaces the entire pack. Serialize edits
+// here as on desktop so concurrent edits can't discard each other's images.
+let pending = Promise.resolve();
+function update(change: (images: Map<string, Image>) => void) {
+  const owner = client();
+  const result = pending.then(async () => {
+    if (client() !== owner) throw Error("Session changed.");
+    const pack = await read();
+    const images = new Map(Object.entries(pack.images ?? {}));
+    change(images);
+    const next = { ...pack, images: Object.fromEntries(images) };
+    await owner.setAccountDataRaw(type, next);
+    return packImages(next);
+  });
+  pending = result.then(() => {}, () => {});
+  return result;
+}
+
+function edit(from: string | null, to: string | null, add?: Image) {
+  return update(images => {
+    if (to !== null && (!/^[\p{L}\p{N}_+-]+$/u.test(to) || images.has(to)))
+      throw Error("Choose a unique name using letters, digits, +, - or _");
+    const value = add ?? images.get(from!);
+    if (!value) throw Error("Image unavailable");
+    if (from !== null) images.delete(from);
+    if (to !== null) images.set(to, value);
+  });
 }
 export const personal = {
+  uploadSticker: ({ file, shortcode }: StickerUpload) => upload(file, shortcode),
+  saveStickers(stickers: SavedSticker[]) {
+    return update(images => {
+      const sources = new Set([...images.values()].map(image => image["net.hyperchat.source"]));
+      for (const { shortcode, source, info, mxc } of stickers) {
+        if (sources.has(source)) continue;
+        let name = shortcode;
+        for (let i = 2; images.has(name); i++) name = shortcode + "_" + i;
+        images.set(name, { url: mxc, info, usage: ["sticker"], "net.hyperchat.source": source });
+        sources.add(source);
+      }
+    });
+  },
   async packs() {
-    return render(await read());
+    return packImages(await read());
   },
   async add(file: Blob, name: string, w?: number, h?: number) {
     return edit(null, name, {
@@ -68,9 +102,11 @@ export const personal = {
 };
 export async function listEmojis() {
   const owner = client();
-  const emojis = (await personal.packs()).images
-    .filter((i) => !i.stickerOnly)
-    .map((i) => ({ ...i, pack: "Personal" }));
+  const images = packImages(await read()).images.filter(i => !i.stickerOnly);
+  const emojis = (await Promise.all(images.map(async image => {
+    const url = await download(image.mxc);
+    return url ? { ...image, url, pack: "Personal" } : null;
+  }))).filter(i => i !== null);
   packs.set(owner, new Map(emojis.map((e) => [e.shortcode, e.mxc])));
   return emojis;
 }

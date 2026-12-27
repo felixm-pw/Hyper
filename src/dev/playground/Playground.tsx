@@ -163,6 +163,11 @@ const later = <T,>(v: () => T) =>
 const copy = () => structuredClone(fakePacks);
 const fakeEmojiApi: EmojiPackApi = {
   packs: () => later(copy),
+  uploadSticker: async ({ file }) => URL.createObjectURL(file),
+  saveStickers: (stickers) => later(() => {
+    for (const s of stickers) fakePacks.images.push({ ...s, url: s.mxc, stickerOnly: true, sticker: true });
+    return copy();
+  }),
   add: (file, code) => later(() => {
     let c = code, n = 2;
     while (fakePacks.images.some((p) => p.shortcode === c)) c = code + "_" + n++;

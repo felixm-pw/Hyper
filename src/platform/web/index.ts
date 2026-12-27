@@ -2,6 +2,7 @@ import { personal, listEmojis } from "./emoji";
 import { calls, bindCalls } from "./calls";
 import {
   ClientEvent,
+  EventType,
   RoomEvent,
   RoomMemberEvent,
   RoomStateEvent,
@@ -177,6 +178,9 @@ export const api: ClientApi = {
       };
       input.click();
     });
+  },
+  async sendSticker(roomId, content) {
+    await client().sendEvent(roomId, EventType.Sticker, content);
   },
   resolveEmoji: loadImage,
   listEmojis,

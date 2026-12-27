@@ -1,5 +1,5 @@
 import type {
-  CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
+  StickerMessage, StickerUpload, SavedSticker, CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
   JoinedSpace, NotifyMode, Packs, Person, Profile,
   RecoveryState, Room, RoomDetails, Server, Session, SevenTvEmote,
   SevenTvImported, SevenTvPreview, SyncState, TimelinePatch, UserPreview, VerificationEvent,
@@ -112,6 +112,7 @@ export interface ClientApi {
   /** Join a server from an invite link, #address or !id. */
   joinSpace: (link: string) => Promise<JoinedSpace>;
   resolveEmoji: (mxc: string) => Promise<string | null>;
+  sendSticker: (roomId: string, content: StickerMessage) => Promise<void>;
   listEmojis: () => Promise<Emoji[]>;
   /** Set up key backup and a Security Key (returns the key, to show once).
    *  Fails with "APPROVE <url>" (approve on the account page, then call again)
@@ -163,6 +164,10 @@ export type EmojiPackApi = {
   add: (file: Blob, shortcode: string, width?: number, height?: number) => Promise<Packs>;
   rename: (from: string, to: string) => Promise<Packs>;
   remove: (shortcode: string) => Promise<Packs>;
+  /** Native transport for Signal endpoints that may reject a WebView origin. */
+  signalFile?: (id?: string, sticker?: number, alternate?: boolean) => Promise<ArrayBuffer>;
+  uploadSticker: (sticker: StickerUpload) => Promise<string>;
+  saveStickers: (stickers: SavedSticker[]) => Promise<Packs>;
   /** Look up a 7TV link (emote, emote set or user). */
   sevenTvPreview: (link: string) => Promise<SevenTvPreview>;
   /** Import into your pack, reporting progress after each upload. */

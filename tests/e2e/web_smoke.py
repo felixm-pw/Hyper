@@ -15,6 +15,11 @@ search = bool(os.getenv("SEARCH"))
 links = bool(os.getenv("LINKS"))
 urls = ["https://x.com/example/status/123?s=46", "https://www.instagram.com/reel/example/?igsh=abc&next=1"]
 sent = []
+if os.getenv("STICKERS"):
+    import stickers
+    if os.getenv("EMOJIS"):
+        stickers.account["images"].update({"Smilers":{"url":"mxc://example.test/local"},
+            "itsOK":{"url":"mxc://example.test/ok"}, "Smoge":{"url":"mxc://example.test/different"}})
 voice = bool(os.getenv("VOICE"))
 voice_uploads = []
 emojis = bool(os.getenv("EMOJIS"))
@@ -36,6 +41,8 @@ def matrix(route):
     path = urlparse(req.url).path
     data = {}
     status = 200
+    if os.getenv("STICKERS") and stickers.mock(route) is not False:
+        return
     if voice and path.endswith("/upload") and "/media/" in path:
         voice_uploads.append((req.headers.get("content-type"), req.post_data_buffer))
         return route.fulfill(json={"content_uri":"mxc://example.test/note"},
@@ -112,7 +119,7 @@ def matrix(route):
             plain = dict(event("m.room.message", {"msgtype":"m.text","body":"looks good :itsOK: :unknown:"}),
                          sender=peer,event_id="$plain")
             data["rooms"]["join"][rid]["timeline"]["events"].extend([custom,reaction,plain])
-    elif "/send/m.room." in path:
+    elif "/send/m.room." in path or "/send/m.sticker/" in path:
         assert ("/send/m.room.encrypted/" in path)==encrypted
         sent.append(req.post_data_json)
         data = {"event_id":"$sent"}
@@ -315,6 +322,8 @@ with sync_playwright() as pw:
                 html = sent[0]["formatted_body"]
                 assert '&lt;3 <img data-mx-emoticon src="mxc://example.test/local"' in html, html
                 assert "blob:" not in html
+        if os.getenv("STICKERS"):
+            stickers.exercise(page, encrypted)
         if voice:
             # A second click can arrive while the browser is opening the microphone.
             page.get_by_title("Record voice note").evaluate("""button => {

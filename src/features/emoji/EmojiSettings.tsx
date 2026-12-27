@@ -1,8 +1,8 @@
-// Settings → Emoji: your personal pack. Add images (or import from 7TV),
-// rename and remove emoji. Same storage as Cinny (MSC2545), so it's the same
-// pack there.
-
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+// Personal emoji and stickers share the MSC2545 image pack used by Cinny.
+import PackThumbnail from "@/features/stickers/PackThumbnail";
+import PackTabs from "@/features/stickers/PackTabs";
+import StickerImport from "@/features/stickers/StickerImport";
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { errorText } from "@/utils/errorText";
 import type { EmojiPackApi } from "@/platform/contracts";
@@ -25,6 +25,9 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
   // A store reconciled by shortcode: unchanged tiles keep their DOM (and
   // their loaded picture) when the packs come back after an edit.
   const [packs, setPacks] = createStore<Packs>({ images: [] });
+  const [stickers, setStickers] = createSignal(false);
+  const [saving, setSaving] = createSignal(false);
+  const visible = createMemo(() => packs.images.filter(i => stickers() ? i.sticker || i.stickerOnly : !i.stickerOnly));
   const [loaded, setLoaded] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const [uploads, setUploads] = createSignal<Upload[]>([]);
@@ -98,52 +101,64 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
 
   return (
     <>
+      <PackTabs stickers={stickers()} disabled={saving() || !!uploads().length} change={value => {
+        setDragging(false);
+        setStickers(value);
+      }} />
       <section
         class="settings-section emoji-mine"
         classList={{ dragging: dragging() }}
-        onDragOver={onDragOver}
+        onDragOver={e => !stickers() && onDragOver(e)}
         onDragLeave={onDragLeave}
-        onDrop={onDrop}
+        onDrop={e => stickers() ? e.preventDefault() : onDrop(e)}
       >
-        <h3>Your pack</h3>
-        <div class="emoji-pack-head">
-          <span class="muted emoji-count">
-            {packs.images.length} emoji
-          </span>
-          <button class="primary emoji-add" onClick={() => fileInput.click()}>
-            <Icon name="imageAdd" /> Add emoji
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/png,image/gif,image/webp,image/jpeg,image/apng"
-            multiple
-            hidden
-            onChange={(e) => {
-              const files = [...(e.currentTarget.files ?? [])];
-              e.currentTarget.value = ""; // picking the same file again still fires
-              addFiles(files);
+        <Show when={!stickers()} fallback={
+          <>
+            <h3>Import stickers</h3>
+            <StickerImport source={props.source} images={packs.images} onBusy={setSaving}
+              onImported={apply} />
+            <h3>Your stickers ({visible().length})</h3>
+          </>
+        }>
+          <h3>Your pack</h3>
+          <div class="emoji-pack-head">
+            <span class="muted emoji-count">
+              {visible().length} emoji
+            </span>
+            <button class="primary emoji-add" onClick={() => fileInput.click()}>
+              <Icon name="imageAdd" /> Add emoji
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/png,image/gif,image/webp,image/jpeg,image/apng"
+              multiple
+              hidden
+              onChange={(e) => {
+                const files = [...(e.currentTarget.files ?? [])];
+                e.currentTarget.value = ""; // picking the same file again still fires
+                addFiles(files);
+              }}
+            />
+          </div>
+
+          <Show when={import.meta.env.MODE !== "web"}>
+          <SevenTvImport
+            source={props.source}
+            onImported={(p) => {
+              apply(p);
+              props.onChanged();
             }}
           />
-        </div>
-
-        <Show when={import.meta.env.MODE !== "web"}>
-        <SevenTvImport
-          source={props.source}
-          onImported={(p) => {
-            apply(p);
-            props.onChanged();
-          }}
-        />
+          </Show>
         </Show>
-
         <Show when={error()}>
           <p class="error emoji-error">{error()}</p>
         </Show>
 
-        <div class="emoji-grid">
+        <div class="emoji-grid" classList={{ "sticker-library": stickers() }} inert={saving()}>
           <Show when={loaded()} fallback={<For each={Array(8)}>{() => <div class="emoji-tile"><span class="skeleton" /></div>}</For>}>
-            <For each={packs.images}>
+            <For each={visible()}>
               {(image) => (
                 <Tile
                   image={image}
@@ -162,11 +177,14 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
             </For>
           </Show>
         </div>
-        <Show when={loaded() && !packs.images.length && !uploads().length}>
+        <Show when={!stickers() && loaded() && !visible().length && !uploads().length}>
           <p class="muted emoji-empty">
             No emoji yet. Add images, or drop them here. The file name becomes the
             <code> :shortcode: </code>you type.
           </p>
+        </Show>
+        <Show when={stickers() && loaded() && !visible().length}>
+          <p class="muted emoji-empty">Your stickers will appear here and in the chat picker.</p>
         </Show>
         <div class="emoji-drop-hint" aria-hidden="true">
           <Icon name="imageAdd" /> Drop to add to your pack
@@ -217,7 +235,7 @@ function Tile(props: {
 
   return (
     <div class="emoji-tile" classList={{ armed: armed(), busy: busy() }}>
-      <img src={props.image.url} alt={`:${props.image.shortcode}:`} loading="lazy" draggable={false} />
+      <PackThumbnail image={props.image} />
       <Show
         when={editing()}
         fallback={
@@ -229,7 +247,7 @@ function Tile(props: {
               setEditing(true);
             }}
           >
-            :{props.image.shortcode}:
+            {props.image.stickerOnly ? props.image.shortcode : `:${props.image.shortcode}:`}
           </button>
         }
       >
