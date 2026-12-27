@@ -413,7 +413,13 @@ export default function Message(props: {
           <Show when={props.item.own}>
             <span class="seen-label">Seen</span>
           </Show>
-          <For each={props.seen!.length > SEEN_FACES ? props.seen!.slice(0, SEEN_FACES) : props.seen}>{(r) => <SeenFace room={r} />}</For>
+          {/* By person: `seen` is made afresh on every change to the chat, and a new face pops in */}
+          <For each={props.seen!.slice(0, SEEN_FACES).map((r) => r.id)}>
+            {(id) => {
+              const room = createMemo<Room>((last) => props.seen?.find((r) => r.id === id) ?? last, props.seen!.find((r) => r.id === id)!);
+              return <SeenFace room={room()} />;
+            }}
+          </For>
           <Show when={props.seen!.length > SEEN_FACES}>
             <span class="seen-count">{props.seen!.length}</span>
           </Show>

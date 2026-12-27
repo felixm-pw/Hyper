@@ -63,8 +63,9 @@ function bind(c: MatrixClient) {
   }
   onAvatar(update);
   let frame = 0;
-  function render(event: MatrixEvent) {
-    if (!isOpen(event.getRoomId())) return;
+  const render = (event: MatrixEvent) => renderRoom(event.getRoomId());
+  function renderRoom(id?: string) {
+    if (!isOpen(id)) return;
     if (!frame)
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -97,7 +98,7 @@ function bind(c: MatrixClient) {
     update();
     render(event);
   });
-  c.on(RoomEvent.Receipt, render);
+  c.on(RoomEvent.Receipt, (_, r) => renderRoom(r.roomId)); // receipts don't say which room they're in
   c.on(RoomEvent.Timeline, render);
   c.on(RoomEvent.LocalEchoUpdated, render);
   c.on(RoomEvent.Redaction, render);
