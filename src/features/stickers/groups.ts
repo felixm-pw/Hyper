@@ -1,6 +1,6 @@
 import type { PackImage } from "@/types";
 
-export type StickerGroup = { name: string; images: PackImage[] };
+export type StickerGroup = { key: string; name: string; images: PackImage[] };
 
 // Signal pack IDs are public. The share key is never stored.
 export function signalId(source?: string) {
@@ -21,7 +21,7 @@ export function stickerGroups(images: PackImage[]): StickerGroup[] {
     const key = id ? "signal:" + id : "name:" + name;
     const group = groups.get(key);
     if (group) group.images.push(image);
-    else groups.set(key, { name, images: [image] });
+    else groups.set(key, { key, name, images: [image] });
   }
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

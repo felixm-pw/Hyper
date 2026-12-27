@@ -52,3 +52,10 @@
 .pack-heading .pack-delete { color: var(--danger); }
 .pack-confirm { width: 100%; animation: fx-rise var(--dur) var(--ease-out) backwards; }
 .pack-confirm span { flex: 1; }
+
+.sticker-library .pack-covers { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 12px; }
+.sticker-library .pack-covers button { padding: 14px 10px; font-size: 13px; }
+.sticker-library .pack-covers img { width: 84px; height: 84px; margin-bottom: 10px; }
+.sticker-library .pack-covers strong { white-space: normal; overflow-wrap: anywhere; margin-bottom: 4px; }
+.pack-back { grid-column: 1 / -1; justify-self: start; }
+.sticker-library .emoji-tile { animation: fx-rise var(--dur) var(--ease-out) backwards; }

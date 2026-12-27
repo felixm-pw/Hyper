@@ -30,6 +30,8 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
   const [saving, setSaving] = createSignal(false);
   const visible = createMemo(() => packs.images.filter(i => stickers() ? i.sticker || i.stickerOnly : !i.stickerOnly));
   const groups = createMemo(() => stickerGroups(packs.images));
+  const [openKey, setOpenKey] = createSignal<string>();
+  const activePack = createMemo(() => groups().find(group => group.key === openKey()));
   const [loaded, setLoaded] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const [uploads, setUploads] = createSignal<Upload[]>([]);
@@ -116,6 +118,7 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
     <>
       <PackTabs stickers={stickers()} disabled={saving() || !!uploads().length} change={value => {
         setDragging(false);
+        setOpenKey(undefined);
         setStickers(value);
       }} />
       <section
@@ -130,7 +133,7 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
             <h3>Import stickers</h3>
             <StickerImport source={props.source} images={packs.images} onBusy={setSaving}
               onImported={apply} />
-            <h3>Your stickers ({visible().length})</h3>
+            <h3>Your sticker packs ({groups().length})</h3>
           </>
         }>
           <h3>Your pack</h3>
@@ -171,21 +174,34 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
 
         <div class="emoji-grid" classList={{ "sticker-library": stickers() }} inert={saving()}>
           <Show when={loaded()} fallback={<For each={Array(8)}>{() => <div class="emoji-tile"><span class="skeleton" /></div>}</For>}>
-            <For each={stickers() ? groups() : [{ name: "", images: visible() }]}>
-              {group => <>
-                <Show when={group.name}><PackHeading name={group.name} count={group.images.length}
-                  remove={() => removeStickers(group.images)} /></Show>
-                <For each={group.images}>
-                  {(image) => (
-                    <Tile
-                      image={image}
-                      onRename={(to) => edit(props.source.rename(image.shortcode, to))}
-                      onRemove={() => group.name ? removeStickers([image]) : edit(props.source.remove(image.shortcode))}
-                    />
-                  )}
+            <Show when={stickers() && !activePack()} fallback={
+              <>
+                <Show when={stickers() && activePack()} keyed>
+                  {group => <>
+                    <button class="link pack-back" onClick={() => setOpenKey(undefined)}>‹ All packs</button>
+                    <PackHeading name={group.name} count={group.images.length}
+                      remove={() => removeStickers(group.images)} />
+                  </>}
+                </Show>
+                <For each={stickers() ? activePack()?.images : visible()}>
+                  {image => <Tile
+                    image={image}
+                    onRename={to => edit(props.source.rename(image.shortcode, to))}
+                    onRemove={() => stickers() ? removeStickers([image]) : edit(props.source.remove(image.shortcode))}
+                  />}
                 </For>
-              </>}
-            </For>
+              </>
+            }>
+              <div class="pack-covers">
+                <For each={groups()}>{group => (
+                  <button aria-label={`Edit pack ${group.name}`} title={group.name} onClick={() => setOpenKey(group.key)}>
+                    <PackThumbnail image={group.images[0]} />
+                    <strong>{group.name}</strong>
+                    <small>{group.images.length} {group.images.length === 1 ? "sticker" : "stickers"}</small>
+                  </button>
+                )}</For>
+              </div>
+            </Show>
             <For each={uploads()}>
               {(u) => (
                 <div class="emoji-tile uploading" title={`Uploading ${u.name}`}>
