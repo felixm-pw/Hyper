@@ -1,6 +1,7 @@
 import { personal, listEmojis } from "./emoji";
 import { sevenTv } from "./sevenTv";
 import { calls, bindCalls } from "./calls";
+import { listen, bindListen } from "./listen";
 import {
   ClientEvent,
   EventType,
@@ -28,6 +29,7 @@ export const openUrl = system.openUrl;
 
 function bind(c: MatrixClient) {
   bindCalls(c);
+  bindListen(c);
   let timer = 0,
     revision = 0;
   function update() {
@@ -187,6 +189,7 @@ export const api: ClientApi = {
   listEmojis,
   deleteServer: desktopOnly,
   ...calls,
+  ...listen,
   recoveryResetKey: desktopOnly,
 };
 export const emojiPacks: EmojiPackApi = {

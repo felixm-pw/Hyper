@@ -101,6 +101,8 @@ export interface ClientApi {
   /** Show the others in your call that your mic is off / you're deafened. */
   callSetStatus: (muted: boolean, deafened: boolean) => Promise<void>;
   callLeave: () => Promise<void>;
+  /** A Listen Together message, encrypted, to these devices or to everyone in the chat. */
+  sendListen: (roomId: string, content: Record<string, unknown>, to?: { userId: string; deviceId: string }[]) => Promise<void>;
   listSpaces: () => Promise<Server[]>;
   /** `refresh`: ask the server again (otherwise the list loaded before). */
   spaceChannels: (spaceId: string, refresh?: boolean) => Promise<Category[]>;
@@ -150,6 +152,8 @@ export interface ClientEvents {
   }) => void) => Promise<UnlistenFn>;
   callMembers: (cb: (m: CallMembers) => void) => Promise<UnlistenFn>;
   callKey: (cb: (roomId: string, key: CallKey) => void) => Promise<UnlistenFn>;
+  /** A Listen Together message, from someone who's in that chat. */
+  listen: (cb: (m: { roomId: string; userId: string; deviceId: string; content: unknown }) => void) => Promise<UnlistenFn>;
   /** Your servers changed (joined, left, renamed, unread totals). */
   spaces: (cb: (servers: Server[]) => void) => Promise<UnlistenFn>;
   /** Unread counts of the channels you're in, by room ID. */

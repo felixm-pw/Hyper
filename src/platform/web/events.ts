@@ -26,6 +26,7 @@ export const events: ClientEvents = {
   callEnded: subscription("callEnded"),
   callMembers: subscription("callMembers"),
   callKey: subscription("callKey"),
+  listen: subscription("listen"),
   spaces: subscription("spaces"),
   unreads: subscription("unreads"),
   mentions: subscription("mentions"),

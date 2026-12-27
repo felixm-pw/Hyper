@@ -44,6 +44,10 @@ import { onClickOutside } from "@/utils/clickOutside";
 import { createExitable, PICKER_EXIT, PICKER_EXIT_OPTS } from "@/motion";
 import { Face, RoomHeader } from "@/features/chat/sidebar/RoomFace";
 import MediaPanel from "@/features/media/MediaPanel";
+import { ListenBar, ListenButton, ListenPaneHost } from "@/features/listen/ListenTogether";
+import { ListenPlayer } from "@/features/listen/ListenPlayer";
+import { followListening } from "@/features/listen/listening";
+import { fakeListenBackend } from "@/dev/fixtures/fakeListen";
 import { CallButton, CallHost } from "@/features/calls/CallStage";
 import { activeCall, inFakeCall, toggleFakeCamera, toggleFakeScreen, answer, decline, inCall, joinVoice, simulateIncoming, simulateMembers, useFakeCalls } from "@/features/calls/call";
 
@@ -245,6 +249,7 @@ const msg = (own: boolean, body: string): Item => ({
 });
 
 export default function Playground() {
+  onCleanup(followListening(fakeListenBackend));
   const [current, setCurrent] = createSignal<Room | null>(location.search.includes("welcome") ? null : rooms[0]);
   // Servers: ?server opens the first one. Two people are already in Lounge.
   const [server, setServer] = createSignal<string | null>(location.search.includes("server") ? "!s1" : null);
@@ -843,6 +848,7 @@ export default function Playground() {
             openDm(dm);
           }}
         />
+        <ListenBar />
         <MePanel
           profile={profile}
           settingsOpen={settings() !== null}
@@ -940,6 +946,7 @@ export default function Playground() {
                   <Show when={room.channel !== "text"}>
                     <CallButton roomId={room.id} voice={room.channel === "voice"} />
                   </Show>
+                  <ListenButton roomId={room.id} name={room.name} />
                   <button class="icon glass" title="Media" data-media-toggle aria-pressed={mediaOpen()} onClick={() => {
                     setMediaOpen(!mediaOpen());
                     if (mediaOpen()) {
@@ -1129,6 +1136,7 @@ export default function Playground() {
                   </button>
                 </div>
               </div>
+              <Show when={!lobby() && !notificationsOpen()}><ListenPaneHost /></Show>
               <Show when={mediaShown()}>
                 <MediaPanel
                   open={mediaOpen()}
@@ -1185,7 +1193,9 @@ export default function Playground() {
             </div>
           )}
         </Show>
+        <Show when={settings() || !current() || lobby() || notificationsOpen()}><ListenPaneHost /></Show>
       </main>
+      <ListenPlayer />
 
       <Show when={location.search.includes("verify")}>
         <Verification

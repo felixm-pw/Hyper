@@ -125,6 +125,8 @@ export const api = {
   /** Show the others in your call that your mic is off / you're deafened. */
   callSetStatus: (muted: boolean, deafened: boolean) => invoke<void>("call_set_status", { muted, deafened }),
   callLeave: () => invoke<void>("call_leave"),
+  sendListen: (roomId: string, content: Record<string, unknown>, to?: { userId: string; deviceId: string }[]) =>
+    invoke<void>("send_listen", { roomId, content, to: to ?? null }),
 
   listSpaces: () => invoke<Server[]>("list_spaces"),
   /** `refresh`: ask the server again (otherwise the list loaded before). */
@@ -226,6 +228,8 @@ export const events = {
     listen<CallMembers>("call-members", (e) => cb(e.payload)),
   callKey: (cb: (roomId: string, key: CallKey) => void): Promise<UnlistenFn> =>
     listen<CallKey & { roomId: string }>("call-key", (e) => cb(e.payload.roomId, e.payload)),
+  listen: (cb: (m: { roomId: string; userId: string; deviceId: string; content: unknown }) => void): Promise<UnlistenFn> =>
+    listen<{ roomId: string; userId: string; deviceId: string; content: unknown }>("listen", (e) => cb(e.payload)),
   /** Your servers changed (joined, left, renamed, unread totals). */
   spaces: (cb: (servers: Server[]) => void): Promise<UnlistenFn> =>
     listen<Server[]>("spaces", (e) => cb(e.payload)),

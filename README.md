@@ -57,8 +57,8 @@ Hyper is a lightweight Matrix client for Windows, Linux and the web, with encryp
     </td>
     <td width="33%" valign="top" align="center">
       <br>
-      <p align="center"><img src="https://api.iconify.design/lucide/smile.svg?color=%237c6cf2" width="20" height="20">&nbsp; <b>Make it yours</b></p>
-      <p align="center">Custom emoji with 7TV import, ringtones and sounds, accent colours, and customisable chat layouts.</p>
+      <p align="center"><img src="https://api.iconify.design/lucide/music.svg?color=%237c6cf2" width="20" height="20">&nbsp; <b>Listen together</b></p>
+      <p align="center">A shared YouTube queue that plays in sync for everyone in a chat. Paste a song or a whole playlist.</p>
       <br>
     </td>
   </tr>
@@ -68,12 +68,15 @@ Hyper is a lightweight Matrix client for Windows, Linux and the web, with encryp
 <summary><b>Everything else</b></summary>
 
 - Files, images and voice notes, with drag and drop and upload size checks (including matrix.org's Free and Premium limits)
-- [Sticker imports](docs/stickers.md) from SignalStickers, WeChat images, GitHub folders and ZIPs, with a searchable chat picker
+- Custom emoji with 7TV import
+- [Sticker imports](docs/stickers.md) from SignalStickers, images and ZIPs, with a searchable chat picker
 - A media browser for each chat's images, links, videos, voice notes and files
 - A Notifications page to accept or decline invites
 - Per-chat notification modes: all messages, mentions only, or muted
 - Hide a DM until someone sends a new message
 - Remembers where you were in each server and chat
+- Ringtones and sounds, accent colours, and customisable chat layouts
+- [How Listen Together works](docs/listen-together.md), and its limits
 - Reduced motion
 
 </details>

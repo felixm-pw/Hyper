@@ -21,7 +21,7 @@ arboard = "3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 
 # Matrix: sync, E2EE, sqlite store (bundled, since Windows has no system sqlite).
-matrix-sdk = { version = "0.20", features = ["bundled-sqlite"] }
+matrix-sdk = { version = "0.20", features = ["bundled-sqlite", "experimental-send-custom-to-device"] }
 matrix-sdk-ui = "0.20"
 
 serde = { version = "1", features = ["derive"] }

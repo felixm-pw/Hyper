@@ -1,5 +1,5 @@
 use super::directory::watch_rooms;
-use crate::matrix::{notify, oauth, rtc, spaces, verify};
+use crate::matrix::{listen, notify, oauth, rtc, spaces, verify};
 use crate::media;
 use crate::storage::{session, settings_sync};
 use crate::{err, AppState, CmdResult};
@@ -129,6 +129,7 @@ async fn start(app: AppHandle, client: Client) -> anyhow::Result<SessionInfo> {
     verify::register(&client, app.clone());
     // Voice calls: who's in a call where, and the media keys.
     rtc::register(&client, app.clone());
+    listen::register(&client, app.clone());
     // Hyper's settings on your account: tell the front end when another device changes them.
     settings_sync::register(&client, app.clone());
     let c = client.clone();

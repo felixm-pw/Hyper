@@ -17,7 +17,7 @@ mod storage;
 mod system;
 
 use commands::rooms;
-use matrix::{emoji, notify, rtc, spaces, verify};
+use matrix::{emoji, listen, notify, rtc, spaces, verify};
 use storage::settings_sync;
 use system::{sounds, tray};
 
@@ -157,6 +157,7 @@ pub fn run() {
             rtc::call_join,
             rtc::call_leave,
             rtc::call_set_status,
+            listen::send_listen,
             spaces::list_spaces,
             spaces::space_channels,
             spaces::join_channel,

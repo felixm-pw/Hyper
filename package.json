@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test:platform": "node --test tests/integration/platform.test.mjs",
+    "test:platform": "node --test tests/integration/platform.test.mjs tests/integration/listen.test.mjs",
     "tauri": "tauri",
     "dev:web": "vite --mode web",
     "build:web": "tsc --noEmit && vite build --mode web && node scripts/web-assets.mjs",
@@ -17,6 +17,7 @@
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
     "@fontsource-variable/quicksand": "^5.3.1",
+    "@matrix-org/matrix-sdk-crypto-wasm": "18.9.2",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-notification": "^2.8.1",
     "@tauri-apps/plugin-opener": "^2.7.3",

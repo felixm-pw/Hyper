@@ -42,6 +42,9 @@ import { onEscapeBack, slideIn, snapshot } from "@/motion/paneSwap";
 import { inServer, landingChannel, lastDm, rememberChannel, rememberDm } from "@/features/spaces/landing";
 import { Face, RoomHeader } from "@/features/chat/sidebar/RoomFace";
 import MediaPanel from "@/features/media/MediaPanel";
+import { ListenBar, ListenButton, ListenPaneHost } from "@/features/listen/ListenTogether";
+import { ListenPlayer } from "@/features/listen/ListenPlayer";
+import { followListening, matrixBackend } from "@/features/listen/listening";
 import RoomSettings, { type RoomSettingsApi } from "@/features/chat/RoomSettings";
 import { CallButton, CallHost } from "@/features/calls/CallStage";
 import { activeCall, inFakeCall, toggleFakeCamera, toggleFakeScreen, answer, decline, followCalls, inCall, joinVoice, onCallError, simulateIncoming } from "@/features/calls/call";
@@ -112,6 +115,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   onCleanup(setMediaErrorHandler(setError));
   // Your settings follow your account (settingsSync.ts).
   onCleanup(startSettingsSync());
+  onCleanup(followListening(matrixBackend));
   const lookingAt = (id: string) =>
     id === current()?.id && !settings() && !lobby() && !notificationsOpen() && document.hasFocus() && document.visibilityState === "visible";
   const sounds = (id: string, unreadGrew: boolean, mentionGrew: boolean) =>
@@ -623,6 +627,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
             void open(dm);
           }}
         />
+        <ListenBar />
         <MePanel
           profile={profile()}
           settingsOpen={settings() !== null}
@@ -731,6 +736,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                     }}>
                     <Icon name="search" />
                   </button>
+                  <ListenButton roomId={room.id} name={room.name} onPress={closeSearch} />
                   <button class="icon glass" title="Media" data-media-toggle aria-pressed={mediaOpen()} onClick={() => {
                     setMediaOpen(!mediaOpen());
                     if (mediaOpen()) {
@@ -781,6 +787,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                 error={error()}
                 setError={setError}
               />
+              <Show when={!lobby() && !notificationsOpen()}><ListenPaneHost /></Show>
               <Show when={mediaShown()}>
                 <MediaPanel
                   open={mediaOpen()}
@@ -835,7 +842,9 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
             </div>
           )}
         </Show>
+        <Show when={settings() || !current() || lobby() || notificationsOpen()}><ListenPaneHost /></Show>
       </main>
+      <ListenPlayer />
 
       <Verification />
       <Show when={callerRoom()}>
