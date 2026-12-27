@@ -62,12 +62,16 @@ import micOff from "remixicon/icons/Media/mic-off-line.svg?raw";
 import headphone from "remixicon/icons/Media/headphone-line.svg?raw";
 import code from "remixicon/icons/Development/code-line.svg?raw";
 import reply from "remixicon/icons/Business/reply-line.svg?raw";
+import music from "remixicon/icons/Media/music-2-line.svg?raw";
+import skipNext from "remixicon/icons/Media/skip-forward-fill.svg?raw";
+import volumeMute from "remixicon/icons/Media/volume-mute-line.svg?raw";
 
 const icons = {
   emotion, attachment, mic, stop, send, search, gallery, close, link, voice, file,
   settings, user, shield, key, eye, folder, arrowDown, chevronRight, chatNew, flag, video, videoOff, share, fullscreen, fullscreenExit, devices, palette, info, copy, check, logout, imageAdd, trash,
   github, star, fork, youtube, play, phone, userAdd, pause, edit, volume, chats, hashtag,
   micOff, headphone, add, code, reply, bell, bellOff, download, filePdf, fileGeneric, fileZip, fileText, external, upload,
+  music, skipNext, volumeMute,
 };
 export type IconName = keyof typeof icons;
 

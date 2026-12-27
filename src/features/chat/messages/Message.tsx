@@ -90,6 +90,11 @@ export function emojiOnlyCount(it: Item, html = it.html): number {
   return count <= JUMBO_MAX ? count : 0;
 }
 
+/** The pencil after an edited message. Big emoji-only messages go without it. */
+const EditedTag = () => (
+  <span class="edited-tag" role="img" aria-label="Edited" title="Edited"><Icon name="edit" /></span>
+);
+
 /**
  * One timeline message. `animate` = it just arrived (not history).
  * `grouped` = continues the previous message (name and time are hidden);
@@ -355,8 +360,8 @@ export default function Message(props: {
               return (
                 <>
                   {shown().html ? <span innerHTML={shown().html!} /> : <span class="text">{shown().body}</span>}
-                  <Show when={it.edited}>
-                    <span class="edited-tag"> (edited)</span>
+                  <Show when={it.edited && !jumbo()}>
+                    <EditedTag />
                   </Show>
                 </>
               );
@@ -372,7 +377,7 @@ export default function Message(props: {
         <div class="body caption">
           {props.item.html ? <span innerHTML={props.item.html} /> : <span class="text">{props.item.caption}</span>}
           <Show when={props.item.edited}>
-            <span class="edited-tag"> (edited)</span>
+            <EditedTag />
           </Show>
         </div>
       </Show>

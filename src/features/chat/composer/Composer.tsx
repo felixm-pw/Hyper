@@ -156,14 +156,16 @@ export default function Composer(props: {
   }
 
   // A custom emoji goes in as :shortcode: (sent as a picture), a standard one as itself.
+  // A space follows, as with autocomplete, so you can keep typing.
   function insertEmoji(e: ReactionChoice) {
     const code = e.shortcode ? `:${e.shortcode}:` : e.key;
     const start = input.selectionStart ?? text().length;
     const end = input.selectionEnd ?? start;
-    setText(text().slice(0, start) + code + text().slice(end));
+    const after = text().slice(end);
+    setText(text().slice(0, start) + code + (after.startsWith(" ") ? "" : " ") + after);
     setPicker(false);
     input.focus();
-    input.selectionStart = input.selectionEnd = start + code.length;
+    input.selectionStart = input.selectionEnd = start + code.length + 1;
   }
 
   async function sendSticker(image: PackImage) {
