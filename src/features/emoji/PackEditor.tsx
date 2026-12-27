@@ -4,11 +4,67 @@ import Icon from "@/components/icons/Icon";
 import PackThumbnail from "@/features/stickers/PackThumbnail";
 import type { PackImage } from "@/types";
 
-export function PackHeading(props: { name: string; count: number; noun: "sticker" | "emoji"; remove: () => Promise<boolean> }) {
+/** The box a name turns into while you rename it. Enter or clicking away saves, Esc cancels. */
+function NameInput(props: { value: string; class: string; label: string; maxLength?: number; done: (value?: string) => void }) {
+  let finished = false;
+  const finish = (value?: string) => {
+    if (finished) return;
+    finished = true;
+    props.done(value);
+  };
+  return (
+    <input
+      class={props.class}
+      value={props.value}
+      aria-label={props.label}
+      maxlength={props.maxLength}
+      spellcheck={false}
+      ref={(el) =>
+        queueMicrotask(() => {
+          el.focus();
+          el.select();
+        })
+      }
+      onBlur={(e) => finish(e.currentTarget.value)}
+      on:keydown={(e) => {
+        if (e.key === "Enter") finish((e.currentTarget as HTMLInputElement).value);
+        if (e.key === "Escape") {
+          e.stopPropagation(); // don't close settings
+          finish();
+        }
+      }}
+    />
+  );
+}
+
+export function PackHeading(props: {
+  name: string;
+  count: number;
+  noun: "sticker" | "emoji";
+  remove: () => Promise<boolean>;
+  /** Leave out for packs whose name is fixed. */
+  rename?: (to: string) => void;
+}) {
   const [confirm, setConfirm] = createSignal(false);
+  const [editing, setEditing] = createSignal(false);
+  function commit(value?: string) {
+    setEditing(false);
+    const to = value?.trim();
+    if (to && to !== props.name) props.rename?.(to);
+  }
   return (
     <div class="pack-heading">
-      <h4>{props.name} ({props.count})</h4>
+      <h4>
+        <Show when={props.rename} fallback={`${props.name} (${props.count})`}>
+          <Show when={editing()} fallback={
+            <button class="pack-rename" title="Click to rename" aria-label={`Rename pack ${props.name}`} onClick={() => setEditing(true)}>
+              <span>{props.name} ({props.count})</span> <Icon name="edit" />
+            </button>
+          }>
+            <NameInput class="pack-rename-input" label="Pack name" maxLength={64} value={props.name} done={commit} />
+          </Show>
+        </Show>
+      </h4>
       <Show when={confirm()} fallback={
         <button class="link pack-delete" aria-label={`Delete pack ${props.name}`} onClick={() => setConfirm(true)}>
           Delete pack
@@ -51,12 +107,9 @@ export function Tile(props: {
     }
   }
 
-  let committed = false;
-  async function commit(value: string) {
-    if (committed) return;
-    committed = true;
+  async function commit(value?: string) {
     setEditing(false);
-    const to = value.trim().replace(/^:+|:+$/g, "");
+    const to = value?.trim().replace(/^:+|:+$/g, "");
     if (!to || to === props.image.shortcode) return;
     setBusy(true);
     await props.onRename(to);
@@ -72,35 +125,13 @@ export function Tile(props: {
           <button
             class="emoji-code"
             title={`:${props.image.shortcode}: (click to rename)`}
-            onClick={() => {
-              committed = false;
-              setEditing(true);
-            }}
+            onClick={() => setEditing(true)}
           >
             {props.image.stickerOnly ? props.image.shortcode : `:${props.image.shortcode}:`}
           </button>
         }
       >
-        <input
-          class="emoji-code-input"
-          value={props.image.shortcode}
-          spellcheck={false}
-          ref={(el) =>
-            queueMicrotask(() => {
-              el.focus();
-              el.select();
-            })
-          }
-          onBlur={(e) => commit(e.currentTarget.value)}
-          on:keydown={(e) => {
-            if (e.key === "Enter") commit((e.currentTarget as HTMLInputElement).value);
-            if (e.key === "Escape") {
-              e.stopPropagation(); // don't close settings
-              committed = true;
-              setEditing(false);
-            }
-          }}
-        />
+        <NameInput class="emoji-code-input" label="Name" value={props.image.shortcode} done={commit} />
       </Show>
       <Show when={props.image.stickerOnly}>
         <span class="emoji-badge" title="Sticker only: can't be typed as :shortcode:">sticker</span>

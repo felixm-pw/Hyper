@@ -4,7 +4,7 @@ import { MatrixError, Method, MsgType } from "matrix-js-sdk";
 import { PACK_NAMES, packOf } from "@/features/emoji/packNames";
 import { client } from "./session";
 import { cachedImage, download, upload } from "./media";
-import type { PackId, Packs, SavedSticker, StickerUpload } from "@/types";
+import type { PackId, Packs, SavedSticker, StickerRef, StickerUpload } from "@/types";
 type Image = {
   url: string;
   usage?: string[];
@@ -72,6 +72,18 @@ function edit(from: string | null, to: string | null, add?: Image) {
     if (to !== null) images.set(to, value);
   });
 }
+/** The stickers these refer to, or an error if one changed since it was read. */
+function findStickers(images: Map<string, Image>, inherited: string[] | undefined, entries: StickerRef[]) {
+  return entries.map(entry => {
+    const image = images.get(entry.shortcode);
+    const usage = image?.usage ?? inherited;
+    if (!image || image.url !== entry.mxc || image["net.hyperchat.source"] !== entry.source ||
+        image["net.hyperchat.sticker_pack"] !== entry.pack || !usage?.includes("sticker")) {
+      throw Error("Stickers changed on another device. Reopen settings and try again.");
+    }
+    return { shortcode: entry.shortcode, image, usage };
+  });
+}
 export const personal = {
   uploadSticker: ({ file, shortcode }: StickerUpload) => upload(file, shortcode),
   removeCustomPack(id: PackId) {
@@ -116,17 +128,20 @@ export const personal = {
   async rename(from: string, to: string) {
     return edit(from, to);
   },
-  removeStickers(entries: Parameters<import("../contracts").EmojiPackApi["removeStickers"]>[0]) {
+  removeStickers(entries: StickerRef[]) {
     return update((images, inherited) => {
-      for (const entry of entries) {
-        const image = images.get(entry.shortcode);
-        const usage = image?.usage ?? inherited;
-        if (!image || image.url !== entry.mxc || image["net.hyperchat.source"] !== entry.source ||
-            image["net.hyperchat.sticker_pack"] !== entry.pack || !usage?.includes("sticker")) {
-          throw Error("Stickers changed on another device. Reopen settings and try again.");
-        }
-        if (usage.includes("emoticon")) images.set(entry.shortcode, { ...image, usage: ["emoticon"] });
-        else images.delete(entry.shortcode);
+      for (const { shortcode, image, usage } of findStickers(images, inherited, entries)) {
+        if (usage.includes("emoticon")) images.set(shortcode, { ...image, usage: ["emoticon"] });
+        else images.delete(shortcode);
+      }
+    });
+  },
+  renameStickerPack(entries: StickerRef[], to: string) {
+    return update((images, inherited) => {
+      const name = to.trim();
+      if (!name || name.length > 64) throw Error("Choose a pack name of up to 64 characters.");
+      for (const { shortcode, image } of findStickers(images, inherited, entries)) {
+        images.set(shortcode, { ...image, "net.hyperchat.sticker_pack": name });
       }
     });
   },

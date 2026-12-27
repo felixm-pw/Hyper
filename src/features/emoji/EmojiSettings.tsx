@@ -1,12 +1,12 @@
 import CustomPacks from "./CustomPacks";
 import { packOf } from "./packNames";
 import { PackHeading, Tile } from "./PackEditor";
-import { stickerGroups } from "@/features/stickers/groups";
+import { signalId, stickerGroups, type StickerGroup } from "@/features/stickers/groups";
 // Personal emoji and stickers share the MSC2545 image pack used by Cinny.
 import PackThumbnail from "@/features/stickers/PackThumbnail";
 import PackTabs from "@/features/stickers/PackTabs";
 import StickerImport from "@/features/stickers/StickerImport";
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { errorText } from "@/utils/errorText";
 import type { EmojiPackApi } from "@/platform/contracts";
@@ -58,10 +58,14 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
   });
 
   /** Run an edit; on success show the new packs and refresh the composer's emoji. */
-  async function edit(p: Promise<Packs>): Promise<boolean> {
+  async function edit(p: Promise<Packs>, applied?: () => void): Promise<boolean> {
     setError(null);
     try {
-      apply(await p);
+      const next = await p;
+      batch(() => {
+        apply(next);
+        applied?.();
+      });
       props.onChanged();
       return true;
     } catch (e) {
@@ -70,12 +74,29 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
     }
   }
 
+  const stickerRefs = (images: PackImage[]) =>
+    images.map(({ shortcode, mxc, source, stickerPack }) => ({ shortcode, mxc, source, pack: stickerPack }));
+
   async function removeStickers(images: PackImage[]) {
     if (saving()) return false;
     setSaving(true);
     try {
-      return await edit(props.source.removeStickers(images.map(({ shortcode, mxc, source, stickerPack }) =>
-        ({ shortcode, mxc, source, pack: stickerPack }))));
+      return await edit(props.source.removeStickers(stickerRefs(images)));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function renamePack(group: StickerGroup, to: string) {
+    if (saving()) return;
+    // Packs are told apart by name, so sharing one would merge them for good.
+    if (groups().some(g => g.key !== group.key && g.name.toLowerCase() === to.toLowerCase())) {
+      return setError(`You already have a pack called “${to}”.`);
+    }
+    setSaving(true);
+    try {
+      await edit(props.source.renameStickerPack(stickerRefs(group.images), to),
+        () => { if (openKey() === group.key && !signalId(group.images[0].source)) setOpenKey("name:" + to); });
     } finally {
       setSaving(false);
     }
@@ -182,7 +203,7 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
                   {group => <>
                     <button class="link pack-back" onClick={() => setOpenKey(undefined)}>‹ All packs</button>
                     <PackHeading name={group.name} count={group.images.length} noun="sticker"
-                      remove={() => removeStickers(group.images)} />
+                      remove={() => removeStickers(group.images)} rename={to => void renamePack(group, to)} />
                   </>}
                 </Show>
                 <For each={stickers() ? activePack()?.images : visible()}>

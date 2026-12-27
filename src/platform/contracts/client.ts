@@ -1,5 +1,5 @@
 import type {
-  StickerMessage, StickerUpload, SavedSticker, CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
+  StickerMessage, StickerRef, StickerUpload, SavedSticker, CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
   JoinedSpace, NotifyMode, PackId, Packs, Person, Profile,
   RecoveryState, Room, RoomDetails, Server, Session, SevenTvEmote,
   SevenTvImported, SevenTvPreview, SyncState, TimelinePatch, UserPreview, VerificationEvent,
@@ -167,7 +167,9 @@ export type EmojiPackApi = {
   packs: () => Promise<Packs>;
   add: (file: Blob, shortcode: string, width?: number, height?: number) => Promise<Packs>;
   rename: (from: string, to: string) => Promise<Packs>;
-  removeStickers: (entries: { shortcode: string; mxc: string; source?: string; pack?: string }[]) => Promise<Packs>;
+  removeStickers: (entries: StickerRef[]) => Promise<Packs>;
+  /** Move these stickers, a whole pack, under a new pack name. */
+  renameStickerPack: (entries: StickerRef[], to: string) => Promise<Packs>;
   remove: (shortcode: string) => Promise<Packs>;
   /** Native transport for Signal endpoints that may reject a WebView origin. */
   signalFile?: (id?: string, sticker?: number, alternate?: boolean) => Promise<ArrayBuffer>;

@@ -195,6 +195,10 @@ const fakeEmojiApi: EmojiPackApi = {
     fakePacks.images = fakePacks.images.filter(i => !entries.some(e => e.shortcode === i.shortcode));
     return copy();
   }),
+  renameStickerPack: (entries, to) => later(() => {
+    for (const i of fakePacks.images) if (entries.some(e => e.shortcode === i.shortcode)) i.stickerPack = to;
+    return copy();
+  }),
   remove: (code) => later(() => {
     fakePacks.images = fakePacks.images.filter((p) => p.shortcode !== code);
     return copy();

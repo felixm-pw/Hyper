@@ -427,6 +427,23 @@ mod tests {
     }
 
     #[test]
+    fn only_edits_stickers_that_have_not_changed() {
+        let image = serde_json::json!({ "url": "mxc://x/a", "usage": ["sticker"], STICKER_PACK: "Dogs" });
+        let item = |pack: Option<&str>| StickerRef {
+            shortcode: "a".into(),
+            mxc: "mxc://x/a".into(),
+            source: None,
+            pack: pack.map(str::to_owned),
+        };
+        assert!(item(Some("Dogs")).check(Some(&image), None).is_ok());
+        assert!(item(Some("Cats")).check(Some(&image), None).is_err());
+        assert!(item(Some("Dogs")).check(None, None).is_err());
+        let inherits = serde_json::json!({ "url": "mxc://x/a" });
+        assert!(item(None).check(Some(&inherits), Some(&serde_json::json!(["sticker"]))).is_ok());
+        assert!(item(None).check(Some(&inherits), Some(&serde_json::json!(["emoticon"]))).is_err());
+    }
+
+    #[test]
     fn plain_when_no_emoji() {
         assert!(render_html("time is 12:30:00", &wave()).is_none());
     }
@@ -446,23 +463,46 @@ pub struct StickerRef {
     pack: Option<String>,
 }
 
+impl StickerRef {
+    /// How the saved image may be used, or an error if it changed since it was read.
+    fn check<'a>(&self, image: Option<&'a Value>, inherited: Option<&'a Value>) -> Result<&'a Vec<Value>, String> {
+        image
+            .filter(|image| {
+                image["url"] == self.mxc
+                    && image[SOURCE_FIELD].as_str() == self.source.as_deref()
+                    && image[STICKER_PACK].as_str() == self.pack.as_deref()
+            })
+            .and_then(|image| image.get("usage").or(inherited)?.as_array())
+            .filter(|uses| uses.iter().any(|v| v == "sticker"))
+            .ok_or_else(|| "Stickers changed on another device. Reopen settings and try again.".into())
+    }
+}
+
+/// Move these stickers, a whole pack, under a new pack name.
+pub async fn rename_sticker_pack(client: &Client, entries: Vec<StickerRef>, to: &str) -> Result<(), String> {
+    let name = to.trim();
+    if name.is_empty() || name.encode_utf16().count() > 64 {
+        return Err("Choose a pack name of up to 64 characters.".into());
+    }
+    edit_account(client, USER_PACK, |pack| {
+        let usage = pack.get("pack").and_then(|p| p.get("usage")).cloned();
+        let images = images_mut(pack);
+        for item in entries {
+            item.check(images.get(&item.shortcode), usage.as_ref())?;
+            images[&item.shortcode][STICKER_PACK] = name.into();
+        }
+        Ok(())
+    }).await
+}
+
 pub async fn remove_stickers(client: &Client, entries: Vec<StickerRef>) -> Result<(), String> {
     edit_account(client, USER_PACK, |pack| {
         let usage = pack.get("pack").and_then(|p| p.get("usage")).cloned();
         let images = images_mut(pack);
         for item in entries {
-            let changed = "Stickers changed on another device. Reopen settings and try again.";
-            let image = images.get_mut(&item.shortcode).ok_or(changed)?;
-            let uses = image.get("usage").or(usage.as_ref()).and_then(Value::as_array).ok_or(changed)?;
-            if image["url"] != item.mxc
-                || image[SOURCE_FIELD].as_str() != item.source.as_deref()
-                || image[STICKER_PACK].as_str() != item.pack.as_deref()
-                || !uses.iter().any(|v| v == "sticker")
-            {
-                return Err(changed.into());
-            }
+            let uses = item.check(images.get(&item.shortcode), usage.as_ref())?;
             if uses.iter().any(|v| v == "emoticon") {
-                image["usage"] = serde_json::json!(["emoticon"]);
+                images[&item.shortcode]["usage"] = serde_json::json!(["emoticon"]);
             } else {
                 images.remove(&item.shortcode);
             }

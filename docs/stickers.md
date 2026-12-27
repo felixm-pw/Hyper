@@ -1,6 +1,6 @@
 # Stickers in Hyper
 
-Open **Settings → Emoji & Stickers → Stickers**. Paste a Signal pack link and choose **Look up**, or choose **Add stickers** to upload your own. Then name the pack, choose what to keep and click **Add stickers** in the preview. Open a pack cover to manage its stickers. Click a sticker name to rename it or choose **All packs** to return to the collection. Click the remove button on a sticker twice to remove just that sticker. Choose **Delete pack** beside a pack name and confirm to remove all its stickers.
+Open **Settings → Emoji & Stickers → Stickers**. Paste a Signal pack link and choose **Look up**, or choose **Add stickers** to upload your own. Then name the pack, choose what to keep and click **Add stickers** in the preview. Open a pack cover to manage its stickers. Click the pack name above its stickers to rename the pack. Click a sticker name to rename it or choose **All packs** to return to the collection. Click the remove button on a sticker twice to remove just that sticker. Choose **Delete pack** beside a pack name and confirm to remove all its stickers.
 
 In chat, open the smiley beside the composer, switch to **Stickers**, open a pack, search by name and click a sticker to send it immediately. This keeps any text draft intact. A sticker sends as a Matrix `m.sticker` message and can reply to a message. Sticker-only entries stay out of emoji reactions and autocomplete.
 

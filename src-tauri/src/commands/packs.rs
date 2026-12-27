@@ -290,6 +290,17 @@ pub(crate) async fn remove_stickers(
 }
 
 #[tauri::command]
+pub(crate) async fn rename_sticker_pack(
+    state: State<'_, AppState>,
+    entries: Vec<emoji::StickerRef>,
+    to: String,
+) -> CmdResult<emoji::Packs> {
+    let client = current_client(&state)?;
+    emoji::rename_sticker_pack(&client, entries, &to).await?;
+    Ok(after_emoji_edit(&state, &client).await)
+}
+
+#[tauri::command]
 pub(crate) async fn remove_custom_pack(state: State<'_, AppState>, id: String) -> CmdResult<emoji::Packs> {
     let client = current_client(&state)?;
     emoji::remove_custom_pack(&client, &id).await?;
