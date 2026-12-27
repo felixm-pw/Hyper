@@ -75,6 +75,14 @@
 .listen-volume .icon { flex: none; border-color: transparent; background: none; color: var(--muted); }
 
 /* The video floats over its place in the pane: above it, below menus and dialogs. */
-.listen-player { position: fixed; z-index: 6; overflow: hidden; border-radius: 12px; background: #000; }
-.listen-player iframe { display: block; width: 100%; height: 100%; border: none; }
+.listen-player { position: fixed; z-index: 6; overflow: hidden; border-radius: 12px; background: #000; container-type: size; }
+/* 200px more above and below the picture, for YouTube's title and buttons to be cropped off with. */
+.listen-player iframe {
+  --w: min(100cqw, 100cqh * 16 / 9);
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: var(--w); height: calc(var(--w) * 9 / 16 + 400px);
+  border: none; pointer-events: none;
+}
+.listen-player.blocked iframe { width: 100%; height: 100%; pointer-events: auto; }
+.listen-player img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.listen-player img.gone { opacity: 0; pointer-events: none; transition: opacity .25s; }
 .listen-lookup { position: fixed; left: 0; bottom: 0; width: 200px; height: 200px; border: none; opacity: 0; pointer-events: none; z-index: -1; }

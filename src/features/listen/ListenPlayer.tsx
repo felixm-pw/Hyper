@@ -2,10 +2,14 @@
 // as you're listening. It shows in the pane; with the pane closed it plays on
 // out of sight. A frame reloads if it's moved in the page or taken out, so it
 // floats over its place in the pane instead of being in it.
+//
+// Only the picture shows. YouTube's title and buttons sit at the edges of its
+// frame, so the frame is taller than the box that crops it (listen.css), and the
+// thumbnail covers it until it's playing and the button in the middle has faded.
 
 import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
 import { joinedIn, level, look, mine, setError } from "./listening";
-import { embed, PLAYER, type PlayerInfo } from "./youtube";
+import { embed, PLAYER, thumbnail, type PlayerInfo } from "./youtube";
 
 const [slots, setSlots] = createSignal<HTMLElement[]>([]);
 /** `ref` for an element the video should cover. The newest one gets it. */
@@ -16,6 +20,8 @@ export function videoSlot(el: HTMLElement) {
 
 const [duration, setDuration] = createSignal(0);
 const [blocked, setBlocked] = createSignal(false);
+/** There's a moving picture to show, not YouTube's paused or loading screen. */
+const [showing, setShowing] = createSignal(false);
 /** The song's length, once the player knows it. */
 export { duration };
 /** The browser wouldn't start it by itself: it needs a click on the video. */
@@ -23,6 +29,8 @@ export { blocked };
 
 /** Off by more than this (seconds): jump to where everyone else is. */
 const DRIFT = 0.8;
+/** YouTube shows a pause button for 4 seconds after starting or jumping. */
+const BUTTON_MS = 4300;
 
 export function ListenPlayer() {
   return <Show when={joinedIn() && look(joinedIn()!.id).play?.song}><Player /></Show>;
@@ -39,7 +47,14 @@ function drive(iframe: HTMLIFrameElement) {
   let commandAt = 0;
   let loadedAt = Date.now();
   let failures = 0;
+  /** Since when it should have been playing but hasn't. */
+  let stuckSince: number | undefined;
   let pressed: number | undefined;
+  let reveal: number | undefined;
+  const cover = () => {
+    clearTimeout(reveal);
+    setShowing(false);
+  };
   const play = () => mine()?.playing();
   let song = play()!.song!; // what the player has loaded
 
@@ -61,7 +76,9 @@ function drive(iframe: HTMLIFrameElement) {
       song = want.song;
       state = settled = PLAYER.unstarted;
       loadedAt = Date.now();
+      stuckSince = undefined;
       setDuration(0);
+      cover();
       command(want.playing ? "loadVideoById" : "cueVideoById", song.video, target);
       return;
     }
@@ -75,7 +92,9 @@ function drive(iframe: HTMLIFrameElement) {
     } else if (state === PLAYER.playing) {
       if (since > 500) command("pauseVideo");
     } else if (state === PLAYER.paused && Math.abs(time - target) > 0.3 && since > 1500) command("seekTo", target, true);
-    setBlocked(want.playing && state !== PLAYER.playing && state !== PLAYER.buffering && Date.now() - loadedAt > 6000);
+    if (!want.playing || state === PLAYER.playing) stuckSince = undefined;
+    else stuckSince ??= Date.now();
+    setBlocked(!!stuckSince && state !== PLAYER.buffering && Date.now() - stuckSince > 6000);
   }
 
   function info(i: PlayerInfo) {
@@ -91,7 +110,10 @@ function drive(iframe: HTMLIFrameElement) {
     if (state === PLAYER.playing || state === PLAYER.paused) settled = state;
     clearTimeout(pressed);
     pressed = undefined;
+    cover();
     if (state === PLAYER.playing) {
+      reveal = window.setTimeout(() => setShowing(true), BUTTON_MS);
+      player.command("unloadModule", "captions"); // it can turn them on by itself
       failures = 0;
       setBlocked(false);
     }
@@ -128,7 +150,7 @@ function drive(iframe: HTMLIFrameElement) {
   }
 
   const start = Math.floor(mine()!.position());
-  const player = embed(iframe, `${song.video}?controls=0&start=${start}${play()!.playing ? "&autoplay=1" : ""}`, {
+  const player = embed(iframe, `${song.video}?controls=0&fs=0&disablekb=1&iv_load_policy=3&start=${start}${play()!.playing ? "&autoplay=1" : ""}`, {
     ready() {
       player.command("unMute");
       player.command("setVolume", Math.round(level() * 100));
@@ -147,6 +169,7 @@ function drive(iframe: HTMLIFrameElement) {
     player.close();
     setDuration(0);
     setBlocked(false);
+    cover();
   });
 }
 
@@ -182,8 +205,11 @@ function Player() {
   });
 
   return (
-    <div class="listen-player" ref={box}>
-      <iframe ref={drive} title="YouTube player" />
+    // Just a picture: it can't be clicked. Except when blocked: the browser wants
+    // a click on YouTube's own play button, so show all of it until then.
+    <div class="listen-player" classList={{ blocked: blocked() }} ref={box}>
+      <iframe ref={drive} title="YouTube player" tabindex={blocked() ? 0 : -1} />
+      <img classList={{ gone: showing() || blocked() }} src={thumbnail(look(joinedIn()!.id).play!.song!.video)} alt="" draggable={false} />
     </div>
   );
 }
