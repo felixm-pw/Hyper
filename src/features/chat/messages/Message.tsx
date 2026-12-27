@@ -257,6 +257,7 @@ export default function Message(props: {
     if (it.deletable && props.onDelete) {
       items.push({
         label: "Delete message",
+        hotkey: { key: "Delete", label: "Del" },
         icon: "trash",
         danger: true,
         run: () => props.onDelete!(it),

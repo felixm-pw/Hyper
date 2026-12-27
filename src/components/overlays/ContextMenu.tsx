@@ -5,6 +5,7 @@
 //
 // An item with `confirm` asks again in place before it runs ("Delete
 // message" → "Click again to delete"), for things that can't be undone.
+// One with a `hotkey` also runs when you press that key while the menu's open.
 // An item with `submenu` opens a panel beside the menu instead (on hover or
 // click), and a `header` sits above the items (a message's quick reactions).
 
@@ -19,6 +20,9 @@ export type MenuItem = {
   danger?: boolean;
   /** Label shown after a first click; the second click runs it. */
   confirm?: string;
+  /** Pressing this key (a KeyboardEvent `key`) while the menu is open runs it
+   *  straight away, without the `confirm`. Not a letter: you may be typing. */
+  hotkey?: { key: string; label: string };
   run: () => void;
   /** A panel beside the menu, opened by this item (then `run` isn't used). */
   submenu?: () => JSX.Element;
@@ -64,7 +68,17 @@ export function ContextMenuHost() {
     if (e.key === "Escape" && menu()) {
       e.stopImmediatePropagation();
       closeContextMenu();
+      return;
     }
+    // Not while it fades out, for a held key, or in a search box in the menu.
+    if (!menu() || closing() || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    if ((e.target as Element).closest?.(".context-menu input")) return;
+    const item = menu()!.items.find((i) => i.hotkey?.key === e.key);
+    if (!item) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeContextMenu();
+    item.run();
   };
   const close = () => closeContextMenu();
   // Scrolling the page closes it; scrolling inside it (a long picker) doesn't.
@@ -158,6 +172,9 @@ export function ContextMenuHost() {
                       <span>{armed() === item ? item.confirm : item.label}</span>
                       <span class="context-hint">{item.hint}</span>
                     </span>
+                  </Show>
+                  <Show when={item.hotkey}>
+                    <kbd class="context-key">{item.hotkey!.label}</kbd>
                   </Show>
                   <Show when={item.submenu}>
                     <span class="context-chevron" aria-hidden="true">›</span>
