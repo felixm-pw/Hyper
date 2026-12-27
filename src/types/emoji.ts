@@ -1,7 +1,7 @@
 export type Emoji = { shortcode: string; mxc: string; url: string; pack: string };
 
 export type PackImage = { shortcode: string; mxc: string; url: string; stickerOnly: boolean;
-  sticker?: boolean; source?: string; info?: Partial<StickerInfo>;
+  sticker?: boolean; stickerPack?: string; source?: string; info?: Partial<StickerInfo>;
 };
 /** Your personal pack. */
 export type Packs = { images: PackImage[] };
@@ -26,7 +26,7 @@ export type SevenTvImported = { packs: Packs; added: number; failed: string[] };
 
 export type StickerInfo = { w: number; h: number; mimetype: string; size: number };
 export type StickerUpload = { file: Blob; shortcode: string; source: string; info: StickerInfo };
-export type SavedSticker = Omit<StickerUpload, "file"> & { mxc: string };
+export type SavedSticker = Omit<StickerUpload, "file"> & { mxc: string; stickerPack: string };
 export type StickerMessage = {
   body: string;
   url: string;

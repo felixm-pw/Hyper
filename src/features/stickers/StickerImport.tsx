@@ -1,3 +1,4 @@
+import { stickerGroups } from "./groups";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import Icon from "@/components/icons/Icon";
 import { openUrl } from "@/platform";
@@ -16,6 +17,7 @@ export default function StickerImport(props: {
   onBusy: (busy: boolean) => void;
 }) {
   const [link, setLink] = createSignal("");
+  const [packName, setPackName] = createSignal("");
   const [title, setTitle] = createSignal("");
   const [items, setItems] = createSignal<Preview[]>([]);
   const [selected, setSelected] = createSignal(new Set<string>());
@@ -54,6 +56,8 @@ export default function StickerImport(props: {
       const results = await prepare(pack, signal, setStatus);
       signal.throwIfAborted();
       setTitle(pack.title);
+      const name = input === wechat ? "WeChat" : pack.title === "Local files" ? "My stickers" : pack.title;
+      setPackName(name.replace(/\.(zip|png|apng|gif|webp|jpe?g)$/i, "").trim().slice(0, 64));
       setLink("");
       setItems(results.map(i => ({ ...i, url: URL.createObjectURL(i.file) })));
       setSelected(new Set(available().map(i => i.source)));
@@ -70,7 +74,7 @@ export default function StickerImport(props: {
 
   async function save() {
     const list = chosen();
-    if (!list.length || busy()) return;
+    if (!list.length || !packName().trim() || busy()) return;
     setPhase("save");
     props.onBusy(true);
     setError("");
@@ -82,7 +86,7 @@ export default function StickerImport(props: {
         setStatus(`Uploading ${ready.length + 1} of ${list.length}…`);
         const mxc = staged.get(item.source) ?? await props.source.uploadSticker(item);
         staged.set(item.source, mxc);
-        ready.push({ shortcode: item.shortcode, info: item.info, source: item.source, mxc });
+        ready.push({ stickerPack: packName().trim(), shortcode: item.shortcode, info: item.info, source: item.source, mxc });
       }
       signal.throwIfAborted();
       setStatus("Saving your pack…");
@@ -149,6 +153,13 @@ export default function StickerImport(props: {
             <button class="link" disabled={busy()} onClick={() => setSelected(new Set<string>())}>None</button>
             <button class="icon small" aria-label="Close preview" disabled={busy()} onClick={reset}><Icon name="close" /></button>
           </div>
+          <label class="pack-name">Pack name
+            <input list="existing-packs" maxlength={64} value={packName()} disabled={busy()}
+              onInput={e => setPackName(e.currentTarget.value)} placeholder="Choose or create a pack" />
+            <datalist id="existing-packs">
+              <For each={stickerGroups(props.images)}>{group => <option value={group.name} />}</For>
+            </datalist>
+          </label>
           <div class="seventv-grid">
             <For each={items()}>{item => {
               const added = () => existing().has(item.source);
@@ -169,7 +180,7 @@ export default function StickerImport(props: {
             }}</For>
           </div>
           <div class="sticker-confirm">
-            <button class="primary" disabled={busy() || !chosen().length} onClick={save}>Import selected ({chosen().length})</button>
+            <button class="primary" disabled={busy() || !packName().trim() || !chosen().length} onClick={save}>Import selected ({chosen().length})</button>
           </div>
         </div>
       </Show>

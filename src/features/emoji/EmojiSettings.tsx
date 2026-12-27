@@ -1,3 +1,4 @@
+import { stickerGroups } from "@/features/stickers/groups";
 // Personal emoji and stickers share the MSC2545 image pack used by Cinny.
 import PackThumbnail from "@/features/stickers/PackThumbnail";
 import PackTabs from "@/features/stickers/PackTabs";
@@ -28,6 +29,7 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
   const [stickers, setStickers] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   const visible = createMemo(() => packs.images.filter(i => stickers() ? i.sticker || i.stickerOnly : !i.stickerOnly));
+  const groups = createMemo(() => stickerGroups(packs.images));
   const [loaded, setLoaded] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const [uploads, setUploads] = createSignal<Upload[]>([]);
@@ -158,14 +160,19 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
 
         <div class="emoji-grid" classList={{ "sticker-library": stickers() }} inert={saving()}>
           <Show when={loaded()} fallback={<For each={Array(8)}>{() => <div class="emoji-tile"><span class="skeleton" /></div>}</For>}>
-            <For each={visible()}>
-              {(image) => (
-                <Tile
-                  image={image}
-                  onRename={(to) => edit(props.source.rename(image.shortcode, to))}
-                  onRemove={() => edit(props.source.remove(image.shortcode))}
-                />
-              )}
+            <For each={stickers() ? groups() : [{ name: "", images: visible() }]}>
+              {group => <>
+                <Show when={group.name}><h4 class="pack-heading">{group.name} ({group.images.length})</h4></Show>
+                <For each={group.images}>
+                  {(image) => (
+                    <Tile
+                      image={image}
+                      onRename={(to) => edit(props.source.rename(image.shortcode, to))}
+                      onRemove={() => edit(props.source.remove(image.shortcode))}
+                    />
+                  )}
+                </For>
+              </>}
             </For>
             <For each={uploads()}>
               {(u) => (

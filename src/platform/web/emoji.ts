@@ -7,6 +7,7 @@ import type { Packs, SavedSticker, StickerUpload } from "@/types";
 type Image = {
   url: string;
   usage?: string[];
+  "net.hyperchat.sticker_pack"?: string;
   "net.hyperchat.source"?: string;
   info?: { w?: number; h?: number; mimetype: string; size: number };
 };
@@ -36,7 +37,7 @@ function packImages(pack: Pack): Packs {
     const stickerOnly = sticker && !usage.includes("emoticon");
     return [{
       shortcode, mxc: image.url, url: "", stickerOnly, sticker,
-      info: image.info, source: image["net.hyperchat.source"],
+      stickerPack: image["net.hyperchat.sticker_pack"], info: image.info, source: image["net.hyperchat.source"],
     }];
   });
   return { images };
@@ -75,11 +76,11 @@ export const personal = {
   saveStickers(stickers: SavedSticker[]) {
     return update(images => {
       const sources = new Set([...images.values()].map(image => image["net.hyperchat.source"]));
-      for (const { shortcode, source, info, mxc } of stickers) {
+      for (const { shortcode, source, info, mxc, stickerPack } of stickers) {
         if (sources.has(source)) continue;
         let name = shortcode;
         for (let i = 2; images.has(name); i++) name = shortcode + "_" + i;
-        images.set(name, { url: mxc, info, usage: ["sticker"], "net.hyperchat.source": source });
+        images.set(name, { url: mxc, info, usage: ["sticker"], "net.hyperchat.sticker_pack": stickerPack, "net.hyperchat.source": source });
         sources.add(source);
       }
     });

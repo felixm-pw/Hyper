@@ -105,11 +105,22 @@ def exercise(page, encrypted):
     expect(editor.get_by_title("Test_8")).to_be_disabled()
     close()
     page.locator('[title="Close settings (Esc)"]').first.click()
+    account["images"]["Legacy"] = {"usage":["sticker"], "url":"mxc://example.test/original"}
     draft = page.locator("textarea").first
     draft.fill("keep this draft")
     page.locator('[title="Emoji"]').first.click()
     expect(page.locator('.reaction-pick img[alt="Wave_2"]')).to_have_count(0)
     page.locator(".composer-picker").get_by_text("Stickers", exact=True).click()
+    assert account["images"]["Wave_2"]["net.hyperchat.sticker_pack"] == "WeChat"
+    expect(page.get_by_label("Send sticker Wave_2")).to_have_count(0)
+    page.get_by_label("Open pack My stickers").click()
+    expect(page.get_by_label("Send sticker Legacy")).to_be_visible()
+    expect(page.get_by_label("Send sticker Wave_2")).to_have_count(0)
+    page.get_by_label("Back to packs").click()
+    page.get_by_label("Open pack WeChat").click()
+    expect(page.get_by_label("Send sticker Legacy")).to_have_count(0)
+    page.get_by_label("Back to packs").click()
+    page.get_by_label("Open pack WeChat").click()
     page.get_by_label("Find a sticker").fill("wave")
     loaded(".sticker-grid img")
     event_type = "m.room.encrypted" if encrypted else "m.sticker"
@@ -135,7 +146,7 @@ def exercise(page, encrypted):
     assert account["images"]["笑"]["usage"] == ["sticker"]
     library.get_by_label("Remove :笑:").click()
     library.get_by_label("Click again to remove :笑:").click()
-    expect(library.locator("img")).to_have_count(0)
+    expect(library.locator("img")).to_have_count(1)
     assert "笑" not in account["images"] and "Wave" in account["images"]
     page.locator('[title="Close settings (Esc)"]').first.click()
     print("Signal, WeChat, ZIP, deduplication, picker, sticker send, rename and remove passed")

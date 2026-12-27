@@ -97,6 +97,7 @@ pub struct PackImage {
     /// Sticker-only images can't be typed as :code: (still kept in the pack).
     pub sticker_only: bool,
     pub sticker: bool,
+    pub sticker_pack: Option<String>,
     pub source: Option<String>,
     pub info: Option<Value>,
 }
@@ -122,6 +123,7 @@ fn pack_images(content: &Value) -> Vec<PackImage> {
                 url: media::plain_url(mxc)?,
                 sticker_only: sticker && !usage.is_some_and(|u| u.iter().any(|x| x == "emoticon")),
                 sticker,
+                sticker_pack: image.get(STICKER_PACK).and_then(Value::as_str).map(str::to_owned),
                 source: image.get(SOURCE_FIELD).and_then(Value::as_str).map(str::to_owned),
                 info: image.get("info").cloned(),
             })
@@ -184,8 +186,10 @@ pub fn clean_shortcode(raw: &str) -> String {
     if s.is_empty() { "emoji".into() } else { s }
 }
 
+const STICKER_PACK: &str = "net.hyperchat.sticker_pack";
+
 pub struct NewImage {
-    pub sticker: bool,
+    pub sticker_pack: Option<String>,
     pub mxc: String,
     pub mime: String,
     pub size: usize,
@@ -233,7 +237,8 @@ pub async fn add_many(client: &Client, new: Vec<(String, NewImage)>) -> Result<V
                 info["h"] = h.into();
             }
             let mut entry = serde_json::json!({ "url": image.mxc, "info": info });
-            if image.sticker {
+            if let Some(name) = image.sticker_pack {
+                entry[STICKER_PACK] = name.into();
                 entry["usage"] = serde_json::json!(["sticker"]);
             }
             if let Some(source) = image.source {

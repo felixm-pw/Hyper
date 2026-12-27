@@ -29,3 +29,21 @@
 .sticker-grid img:not([src]) { visibility: hidden; }
 .sticker-grid button:hover img { transform: scale(1.08); }
 .sticker-grid p { grid-column: 1 / -1; text-align: center; padding: 28px 14px; line-height: 1.6; }
+
+.pack-name, .pack-header { display: flex; align-items: center; gap: 12px; }
+.pack-name { padding: 12px; font-size: 13px; }
+.pack-name input { flex: 1; min-width: 0; }
+.pack-heading { grid-column: 1 / -1; margin: 12px 0 4px; overflow-wrap: anywhere; }
+.pack-header button { flex: none; }
+.pack-header strong, .pack-covers strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pack-covers, .sticker-grid, .pack-header { animation: fx-rise var(--dur) var(--ease-out) backwards; }
+.pack-covers {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  overflow-y: auto; overscroll-behavior: contain; align-content: start;
+}
+.pack-covers p { grid-column: 1 / -1; padding: 16px; text-align: center; }
+.pack-covers button { padding: 8px 4px; border-radius: 10px; background: var(--panel-2); font-size: 12px; }
+.pack-covers img { display: block; width: 60px; height: 60px; margin: 0 auto 6px; object-fit: contain; transition: transform var(--dur) var(--ease-back); }
+.pack-covers button:hover img { transform: scale(1.08); }
+.pack-covers button:hover { border-color: var(--accent); }
+.pack-covers small { color: var(--muted); }

@@ -1,8 +1,10 @@
 # Stickers in Hyper
 
-Open **Settings → Emoji & Stickers → Stickers**. Preview a pack, choose what to keep and click **Import selected**. Click a saved name to rename it. Click the remove button twice to remove it from your pack.
+Open **Settings → Emoji & Stickers → Stickers**. Preview a pack, name it, choose what to keep and click **Import selected**. Click a saved name to rename it. Click the remove button twice to remove it from your pack.
 
-In chat, open the smiley beside the composer, switch to **Stickers**, search by name and click a sticker to send it immediately. This keeps any text draft intact. A sticker sends as a Matrix `m.sticker` message and can reply to a message. Sticker-only entries stay out of emoji reactions and autocomplete.
+In chat, open the smiley beside the composer, switch to **Stickers**, open a pack, search by name and click a sticker to send it immediately. This keeps any text draft intact. A sticker sends as a Matrix `m.sticker` message and can reply to a message. Sticker-only entries stay out of emoji reactions and autocomplete.
+
+Reuse a pack name to add more stickers to that category. Hyper stores the name in each image’s `net.hyperchat.sticker_pack` field. Stickers without a name appear under **My stickers**. Other Matrix clients can display the stickers even if they ignore Hyper’s grouping.
 
 ## Import options
 
