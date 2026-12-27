@@ -78,6 +78,17 @@ export const personal = {
       const sources = new Set([...images.values()].map(image => image["net.hyperchat.source"]));
       for (const { shortcode, source, info, mxc, stickerPack } of stickers) {
         if (sources.has(source)) continue;
+        if (source.startsWith("signal:")) {
+          const digest = source.split(":").slice(2).join(":");
+          const old = [...images.values()].find(image =>
+            image["net.hyperchat.source"] === digest && !image["net.hyperchat.sticker_pack"]);
+          if (old) {
+            old["net.hyperchat.sticker_pack"] = stickerPack;
+            old["net.hyperchat.source"] = source;
+            sources.add(source);
+            continue;
+          }
+        }
         let name = shortcode;
         for (let i = 2; images.has(name); i++) name = shortcode + "_" + i;
         images.set(name, { url: mxc, info, usage: ["sticker"], "net.hyperchat.sticker_pack": stickerPack, "net.hyperchat.source": source });

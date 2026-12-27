@@ -4,7 +4,9 @@ Open **Settings → Emoji & Stickers → Stickers**. Preview a pack, name it, ch
 
 In chat, open the smiley beside the composer, switch to **Stickers**, open a pack, search by name and click a sticker to send it immediately. This keeps any text draft intact. A sticker sends as a Matrix `m.sticker` message and can reply to a message. Sticker-only entries stay out of emoji reactions and autocomplete.
 
-Reuse a pack name to add more stickers to that category. Hyper stores the name in each image’s `net.hyperchat.sticker_pack` field. Stickers without a name appear under **My stickers**. Other Matrix clients can display the stickers even if they ignore Hyper’s grouping.
+Signal imports use the original pack ID, so even packs with identical titles stay separate. For other imports, reuse a name to add to an existing category. Hyper saves the display name in `net.hyperchat.sticker_pack`.
+
+For older imports Hyper infers a title from numbered names such as `Happy_Duck_1`. Unrecognised stickers appear under **My stickers**. Import the original Signal link again to restore the exact pack membership of ungrouped images. Hyper reuses matching Matrix media. Other Matrix clients can display the stickers even if they ignore Hyper’s grouping.
 
 ## Import options
 

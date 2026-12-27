@@ -224,6 +224,22 @@ pub async fn add_many(client: &Client, new: Vec<(String, NewImage)>) -> Result<V
             if image.source.as_ref().is_some_and(|s| have.contains(s)) {
                 continue;
             }
+            // Early Hyper imports recorded only the image digest. Reattach
+            // matching media to the original Signal pack without reuploading.
+            if let (Some(source), Some(name)) = (&image.source, &image.sticker_pack) {
+                if let Some(rest) = source.strip_prefix("signal:") {
+                    if let Some((_, digest)) = rest.split_once(':') {
+                        if let Some(old) = images.values_mut().find(|entry| {
+                            entry[SOURCE_FIELD].as_str() == Some(digest)
+                                && entry[STICKER_PACK].is_null()
+                        }) {
+                            old[STICKER_PACK] = name.clone().into();
+                            old[SOURCE_FIELD] = source.clone().into();
+                            continue;
+                        }
+                    }
+                }
+            }
             let base = clean_shortcode(&shortcode);
             let mut code = base.clone();
             let mut n = 2;

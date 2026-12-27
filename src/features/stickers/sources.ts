@@ -1,7 +1,7 @@
 // Sources yield files for local review. No Matrix credentials or pack keys
 // are passed to HTTP providers, and no preview is an upload.
 export type Candidate = { name: string; load: () => Promise<Blob> };
-export type Collection = { title: string; items: Candidate[] };
+export type Collection = { title: string; signalId?: string; items: Candidate[] };
 export const MAX_FILES = 200;
 export const MAX_BYTES = 48 * 1024 * 1024;
 export const MAX_IMAGE = 4 * 1024 * 1024;

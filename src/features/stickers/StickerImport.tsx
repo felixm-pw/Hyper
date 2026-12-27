@@ -1,4 +1,4 @@
-import { stickerGroups } from "./groups";
+import { signalId, stickerGroups } from "./groups";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import Icon from "@/components/icons/Icon";
 import { openUrl } from "@/platform";
@@ -26,7 +26,12 @@ export default function StickerImport(props: {
   const busy = () => !!phase();
   const [error, setError] = createSignal("");
   const [dragging, setDragging] = createSignal(false);
-  const existing = createMemo(() => new Set(props.images.map(i => i.source)));
+  const [origin, setOrigin] = createSignal<string>();
+  const digest = (source: string) => source.replace(/^signal:[a-f0-9]{32}:/, "");
+  const existing = createMemo(() => new Set(props.images
+    .filter(i => !origin() || signalId(i.source) === origin())
+    .map(i => i.source && digest(i.source))));
+  const media = createMemo(() => new Map(props.images.map(i => [i.source && digest(i.source), i.mxc])));
   const available = () => items().filter(i => !existing().has(i.source));
   const chosen = () => available().filter(i => selected().has(i.source));
   let controller: AbortController | undefined;
@@ -55,9 +60,11 @@ export default function StickerImport(props: {
         : await (await import("./signal")).signalPack(input, signal);
       const results = await prepare(pack, signal, setStatus);
       signal.throwIfAborted();
+      setOrigin(pack.signalId);
       setTitle(pack.title);
       const name = input === wechat ? "WeChat" : pack.title === "Local files" ? "My stickers" : pack.title;
-      setPackName(name.replace(/\.(zip|png|apng|gif|webp|jpe?g)$/i, "").trim().slice(0, 64));
+      const saved = pack.signalId && props.images.find(i => signalId(i.source) === pack.signalId)?.stickerPack;
+      setPackName(saved || name.replace(/\.(zip|png|apng|gif|webp|jpe?g)$/i, "").trim().slice(0, 64));
       setLink("");
       setItems(results.map(i => ({ ...i, url: URL.createObjectURL(i.file) })));
       setSelected(new Set(available().map(i => i.source)));
@@ -84,9 +91,9 @@ export default function StickerImport(props: {
       for (const item of list) {
         signal.throwIfAborted();
         setStatus(`Uploading ${ready.length + 1} of ${list.length}…`);
-        const mxc = staged.get(item.source) ?? await props.source.uploadSticker(item);
+        const mxc = media().get(item.source) ?? staged.get(item.source) ?? await props.source.uploadSticker(item);
         staged.set(item.source, mxc);
-        ready.push({ stickerPack: packName().trim(), shortcode: item.shortcode, info: item.info, source: item.source, mxc });
+        ready.push({ stickerPack: packName().trim(), shortcode: item.shortcode, info: item.info, source: origin() ? `signal:${origin()}:${item.source}` : item.source, mxc });
       }
       signal.throwIfAborted();
       setStatus("Saving your pack…");

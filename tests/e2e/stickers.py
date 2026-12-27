@@ -102,10 +102,18 @@ def exercise(page, encrypted):
     assert account["other"] == "preserve" and account["images"]["Wave"]["usage"] == ["emoticon"]
     assert account["images"]["Wave_2"]["usage"] == ["sticker"]
     preview(f"https://signalstickers.org/pack/{pack_id}")
+    editor.get_by_title("Test_8").wait_for()
+    editor.get_by_text("Import selected (1)").click()
+    editor.get_by_text("Imported 1 sticker.").wait_for()
+    assert len(uploads) == 1
+    assert account["images"]["Test_8"]["net.hyperchat.source"].startswith("signal:" + pack_id + ":")
+    preview(share)
     expect(editor.get_by_title("Test_8")).to_be_disabled()
     close()
     page.locator('[title="Close settings (Esc)"]').first.click()
     account["images"]["Legacy"] = {"usage":["sticker"], "url":"mxc://example.test/original"}
+    account["images"]["Happy_Duck_1"] = {"usage":["sticker"], "url":"mxc://example.test/original",
+        "net.hyperchat.source":"sticker:" + "f"*64}
     draft = page.locator("textarea").first
     draft.fill("keep this draft")
     page.locator('[title="Emoji"]').first.click()
@@ -113,6 +121,12 @@ def exercise(page, encrypted):
     page.locator(".composer-picker").get_by_text("Stickers", exact=True).click()
     assert account["images"]["Wave_2"]["net.hyperchat.sticker_pack"] == "WeChat"
     expect(page.get_by_label("Send sticker Wave_2")).to_have_count(0)
+    page.get_by_label("Open pack Happy Duck").click()
+    expect(page.get_by_label("Send sticker Happy_Duck_1")).to_be_visible()
+    page.get_by_label("Back to packs").click()
+    page.get_by_label("Open pack Test").click()
+    expect(page.get_by_label("Send sticker Test_8")).to_be_visible()
+    page.get_by_label("Back to packs").click()
     page.get_by_label("Open pack My stickers").click()
     expect(page.get_by_label("Send sticker Legacy")).to_be_visible()
     expect(page.get_by_label("Send sticker Wave_2")).to_have_count(0)
@@ -146,7 +160,7 @@ def exercise(page, encrypted):
     assert account["images"]["笑"]["usage"] == ["sticker"]
     library.get_by_label("Remove :笑:").click()
     library.get_by_label("Click again to remove :笑:").click()
-    expect(library.locator("img")).to_have_count(1)
+    expect(library.locator("img")).to_have_count(3)
     assert "笑" not in account["images"] and "Wave" in account["images"]
     page.locator('[title="Close settings (Esc)"]').first.click()
     print("Signal, WeChat, ZIP, deduplication, picker, sticker send, rename and remove passed")

@@ -95,7 +95,7 @@ export async function signalPack(link: string, signal: AbortSignal): Promise<Col
   }
   const { title, ids } = manifest(await decrypt(data));
   return {
-    title,
+    title, signalId: id,
     items: Array.from(ids, number => ({
       name: `${title}_${number + 1}`,
       load: async () => new Blob([await decrypt(await download(number))]),
