@@ -8,9 +8,18 @@ Signal imports use the original pack ID, so even packs with identical titles sta
 
 For older imports Hyper infers a title from numbered names such as `Happy_Duck_1`. Unrecognised stickers appear under **My stickers**. Import the original Signal link again to restore the exact pack membership of ungrouped images. Hyper reuses matching Matrix media. Other Matrix clients can display the stickers even if they ignore Hyper’s grouping.
 
-## WeChat as inline emoji
+## Custom Packs: WeChat and MSN Messenger
 
-Under **Emoji & Stickers → Emoji**, press the WeChat cover in **Custom Packs**. It stays grey until the pack is added. The 109 community icons appear between Custom and Standard in the composer and reaction picker. Type `:wc_smile:` to use one inline. Pressing it downloads [a pinned collection](https://github.com/Nauxscript/wechat-stickers-data/tree/6964590cebdd32361b2a4dd6553696286d9d1860/icons), verifies each image against its SHA-256 digest and uploads it to your Matrix account as an emoticon. Keep Settings open until it finishes. Once added, press the cover to open the pack. There you can rename or remove single emoji, choose **Add missing emoji** to bring back removed or failed ones, or choose **Delete pack**. Your custom emoji and stickers stay.
+Under **Emoji & Stickers → Emoji**, press a cover in **Custom Packs**. It stays grey until the pack is added. Each pack gets its own section between Custom and Standard in the composer and reaction picker. Keep Settings open until it finishes. Once added, press the cover to open the pack. There you can rename or remove single emoji, choose **Add missing emoji** to bring back removed or failed ones, or choose **Delete pack**. Your custom emoji and stickers stay.
+
+| Pack | Emoji | Type | Downloaded from |
+| --- | --- | --- | --- |
+| WeChat | 109 | `:wc_smile:` | [Our fork](https://github.com/felixm-pw/wechat-stickers-data/tree/6964590cebdd32361b2a4dd6553696286d9d1860/icons) of [Nauxscript/wechat-stickers-data](https://github.com/Nauxscript/wechat-stickers-data) |
+| MSN Messenger | 80, 11 of them animated | `:msn_smile:` | [Our fork](https://github.com/felixm-pw/msn-emoticons/tree/4f987790de5e222c8219d9f35ce5a63520b95e80/original) of [bernzrdo/msn-emoticons](https://github.com/bernzrdo/msn-emoticons) (`original`) |
+
+Neither repository states a licence. The forks keep the packs available if the originals disappear, so don't delete, rename or make them private. Both collections are pinned to one commit. Hyper verifies each image against its SHA-256 digest and uploads it to your Matrix account as an emoticon.
+
+To add another pack, list its files, names and digests in a JSON file like `src/features/emoji/msn.json`, then add it to `PACKS` in `CustomPacks.tsx`, `PACK_NAMES` in `packNames.ts` and `CUSTOM_PACKS` in `src-tauri/src/matrix/emoji.rs`.
 
 ## Import options
 

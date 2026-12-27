@@ -202,6 +202,15 @@ pub struct NewImage {
 /// Field on a pack image recording where it was imported from. Other clients
 /// ignore unknown fields.
 pub const SOURCE_FIELD: &str = "net.hyperchat.source";
+/// Packs added from Settings → Custom Packs: their images' source is
+/// "<id>:<name>". Keep in step with src/features/emoji/packNames.ts.
+const CUSTOM_PACKS: [(&str, &str); 2] = [("wechat", "WeChat"), ("msn", "MSN Messenger")];
+
+/// The custom pack (id, name) an image came from, if any.
+fn custom_pack(source: Option<&str>) -> Option<(&'static str, &'static str)> {
+    let (id, _) = source?.split_once(':')?;
+    CUSTOM_PACKS.into_iter().find(|(known, _)| *known == id)
+}
 
 /// Add an uploaded image to your pack. A taken shortcode gets a number
 /// (`cat`, `cat_2`, …). Returns the shortcode used.
@@ -256,7 +265,7 @@ pub async fn add_many(client: &Client, new: Vec<(String, NewImage)>) -> Result<V
             if let Some(name) = image.sticker_pack {
                 entry[STICKER_PACK] = name.into();
                 entry["usage"] = serde_json::json!(["sticker"]);
-            } else if image.source.as_deref().is_some_and(|s| s.starts_with("wechat:")) {
+            } else if custom_pack(image.source.as_deref()).is_some() {
                 entry["usage"] = serde_json::json!(["emoticon"]);
             }
             if let Some(source) = image.source {
@@ -333,11 +342,7 @@ fn add_pack(content: &Value, fallback: &str, out: &mut Vec<Emoji>, seen: &mut Ha
                 shortcode: shortcode.clone(),
                 mxc: mxc.to_owned(),
                 url,
-                pack: if image[SOURCE_FIELD].as_str().is_some_and(|s| s.starts_with("wechat:")) {
-                    "WeChat".to_owned()
-                } else {
-                    pack_name.to_owned()
-                },
+                pack: custom_pack(image[SOURCE_FIELD].as_str()).map_or(pack_name, |(_, name)| name).to_owned(),
             });
         }
     }
@@ -413,6 +418,15 @@ mod tests {
     }
 
     #[test]
+    fn tells_custom_packs_apart() {
+        assert_eq!(custom_pack(Some("msn:smile")), Some(("msn", "MSN Messenger")));
+        assert_eq!(custom_pack(Some("wechat:smile")), Some(("wechat", "WeChat")));
+        assert_eq!(custom_pack(Some("7tv:abc")), None);
+        assert_eq!(custom_pack(Some("msn")), None);
+        assert_eq!(custom_pack(None), None);
+    }
+
+    #[test]
     fn plain_when_no_emoji() {
         assert!(render_html("time is 12:30:00", &wave()).is_none());
     }
@@ -457,10 +471,11 @@ pub async fn remove_stickers(client: &Client, entries: Vec<StickerRef>) -> Resul
     }).await
 }
 
-pub async fn remove_wechat(client: &Client) -> Result<(), String> {
+/// Remove a whole pack added from Custom Packs.
+pub async fn remove_custom_pack(client: &Client, id: &str) -> Result<(), String> {
     edit_account(client, USER_PACK, |pack| {
         images_mut(pack).retain(|_, image| {
-            !image[SOURCE_FIELD].as_str().is_some_and(|s| s.starts_with("wechat:"))
+            custom_pack(image[SOURCE_FIELD].as_str()).is_none_or(|(pack, _)| pack != id)
         });
         Ok(())
     }).await

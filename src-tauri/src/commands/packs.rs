@@ -290,8 +290,8 @@ pub(crate) async fn remove_stickers(
 }
 
 #[tauri::command]
-pub(crate) async fn remove_wechat(state: State<'_, AppState>) -> CmdResult<emoji::Packs> {
+pub(crate) async fn remove_custom_pack(state: State<'_, AppState>, id: String) -> CmdResult<emoji::Packs> {
     let client = current_client(&state)?;
-    emoji::remove_wechat(&client).await?;
+    emoji::remove_custom_pack(&client, &id).await?;
     Ok(after_emoji_edit(&state, &client).await)
 }

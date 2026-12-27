@@ -6,13 +6,16 @@
 import { api } from "@/platform";
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
 import type { Emoji } from "@/types";
+import { PACK_NAMES } from "./packNames";
 import { closeContextMenu, openContextMenu } from "@/components/overlays/ContextMenu";
 import { COMMON_EMOJI, customChoice, quickReactions, setFavourite, type ReactionChoice } from "@/features/chat/messages/reactions";
 
+const packs: string[] = Object.values(PACK_NAMES);
+
 export default function EmojiPicker(props: { emojis: Emoji[]; onPick: (choice: ReactionChoice) => void }) {
   const sections = createMemo(() => [
-    { name: "Custom", images: props.emojis.filter(e => e.pack !== "WeChat") },
-    { name: "WeChat", images: props.emojis.filter(e => e.pack === "WeChat") },
+    { name: "Custom", images: props.emojis.filter(e => !packs.includes(e.pack)) },
+    ...packs.map(name => ({ name, images: props.emojis.filter(e => e.pack === name) })),
   ].filter(section => section.images.length));
   const favouriteMenu = (e: MouseEvent, choice: ReactionChoice) => {
     e.stopPropagation(); // not the message's own menu

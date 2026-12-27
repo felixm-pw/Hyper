@@ -33,3 +33,6 @@ export type StickerMessage = {
   info: Partial<StickerInfo>;
   "m.relates_to"?: { "m.in_reply_to": { event_id: string } };
 };
+
+/** A pack offered under Settings → Custom Packs. */
+export type PackId = "wechat" | "msn";

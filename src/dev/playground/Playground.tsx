@@ -48,6 +48,7 @@ import { ListenBar, ListenButton, ListenPaneHost } from "@/features/listen/Liste
 import { ListenPlayer } from "@/features/listen/ListenPlayer";
 import { closePane as closeListen, followListening, paneOpen as listenOpen } from "@/features/listen/listening";
 import { oneOpen } from "@/utils/oneOpen";
+import { packOf } from "@/features/emoji/packNames";
 import { fakeListenBackend } from "@/dev/fixtures/fakeListen";
 import { CallButton, CallHost } from "@/features/calls/CallStage";
 import { activeCall, inFakeCall, toggleFakeCamera, toggleFakeScreen, answer, decline, inCall, joinVoice, simulateIncoming, simulateMembers, useFakeCalls } from "@/features/calls/call";
@@ -169,8 +170,8 @@ const copy = () => structuredClone(fakePacks);
 const fakeEmojiApi: EmojiPackApi = {
   packs: () => later(copy),
   uploadSticker: async ({ file }) => URL.createObjectURL(file),
-  removeWechat: () => later(() => {
-    fakePacks.images = fakePacks.images.filter(i => !i.source?.startsWith("wechat:"));
+  removeCustomPack: (id) => later(() => {
+    fakePacks.images = fakePacks.images.filter(i => packOf(i.source) !== id);
     return copy();
   }),
   saveStickers: (stickers) => later(() => {

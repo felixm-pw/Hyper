@@ -1,9 +1,10 @@
 import { escapeEmojiText, messageHtml, substituteEmoji } from "@/utils/emoji";
 import { Parser } from "htmlparser2";
 import { MatrixError, Method, MsgType } from "matrix-js-sdk";
+import { PACK_NAMES, packOf } from "@/features/emoji/packNames";
 import { client } from "./session";
 import { cachedImage, download, upload } from "./media";
-import type { Packs, SavedSticker, StickerUpload } from "@/types";
+import type { PackId, Packs, SavedSticker, StickerUpload } from "@/types";
 type Image = {
   url: string;
   usage?: string[];
@@ -73,10 +74,10 @@ function edit(from: string | null, to: string | null, add?: Image) {
 }
 export const personal = {
   uploadSticker: ({ file, shortcode }: StickerUpload) => upload(file, shortcode),
-  removeWechat() {
+  removeCustomPack(id: PackId) {
     return update(images => {
       for (const [name, image] of images) {
-        if (image["net.hyperchat.source"]?.startsWith("wechat:")) images.delete(name);
+        if (packOf(image["net.hyperchat.source"]) === id) images.delete(name);
       }
     });
   },
@@ -138,7 +139,8 @@ export async function listEmojis() {
   const images = packImages(await read()).images.filter(i => !i.stickerOnly);
   const emojis = (await Promise.all(images.map(async image => {
     const url = await download(image.mxc);
-    return url ? { ...image, url, pack: image.source?.startsWith("wechat:") ? "WeChat" : "Personal" } : null;
+    const pack = packOf(image.source);
+    return url ? { ...image, url, pack: pack ? PACK_NAMES[pack] : "Personal" } : null;
   }))).filter(i => i !== null);
   packs.set(owner, new Map(emojis.map((e) => [e.shortcode, e.mxc])));
   return emojis;

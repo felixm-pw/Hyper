@@ -1,6 +1,6 @@
 import type {
   StickerMessage, StickerUpload, SavedSticker, CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
-  JoinedSpace, NotifyMode, Packs, Person, Profile,
+  JoinedSpace, NotifyMode, PackId, Packs, Person, Profile,
   RecoveryState, Room, RoomDetails, Server, Session, SevenTvEmote,
   SevenTvImported, SevenTvPreview, SyncState, TimelinePatch, UserPreview, VerificationEvent,
 } from "@/types";
@@ -172,7 +172,8 @@ export type EmojiPackApi = {
   /** Native transport for Signal endpoints that may reject a WebView origin. */
   signalFile?: (id?: string, sticker?: number, alternate?: boolean) => Promise<ArrayBuffer>;
   uploadSticker: (sticker: StickerUpload) => Promise<string>;
-  removeWechat: () => Promise<Packs>;
+  /** Remove a whole pack added from Custom Packs. */
+  removeCustomPack: (id: PackId) => Promise<Packs>;
   saveStickers: (stickers: SavedSticker[]) => Promise<Packs>;
   /** Look up a 7TV link (emote, emote set or user). */
   sevenTvPreview: (link: string) => Promise<SevenTvPreview>;

@@ -1,4 +1,5 @@
-import WechatPack from "./WechatPack";
+import CustomPacks from "./CustomPacks";
+import { packOf } from "./packNames";
 import { PackHeading, Tile } from "./PackEditor";
 import { stickerGroups } from "@/features/stickers/groups";
 // Personal emoji and stickers share the MSC2545 image pack used by Cinny.
@@ -30,7 +31,7 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
   const [packs, setPacks] = createStore<Packs>({ images: [] });
   const [stickers, setStickers] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
-  const visible = createMemo(() => packs.images.filter(i => stickers() ? i.sticker || i.stickerOnly : !i.stickerOnly && !i.source?.startsWith("wechat:")));
+  const visible = createMemo(() => packs.images.filter(i => stickers() ? i.sticker || i.stickerOnly : !i.stickerOnly && !packOf(i.source)));
   const groups = createMemo(() => stickerGroups(packs.images));
   const [openKey, setOpenKey] = createSignal<string>();
   const activePack = createMemo(() => groups().find(group => group.key === openKey()));
@@ -227,7 +228,7 @@ export default function EmojiSettings(props: { source: EmojiPackApi; onChanged: 
         </div>
       </section>
       <Show when={!stickers() && loaded()}>
-        <WechatPack images={packs.images} source={props.source} busy={setSaving} edit={edit} />
+        <CustomPacks images={packs.images} source={props.source} busy={setSaving} edit={edit} />
       </Show>
     </>
   );
