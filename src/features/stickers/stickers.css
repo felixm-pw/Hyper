@@ -21,9 +21,11 @@
 .composer-picker .pack-tabs { margin-bottom: 8px; }
 .composer-picker .reaction-picker, .sticker-picker { animation: fx-rise var(--dur) var(--ease-out) backwards; }
 .sticker-picker { height: min(288px, 44vh); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-.sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
-.sticker-grid button { padding: 4px; background: transparent; border-color: transparent; }
+/* Reserve square cells before lazy images decode, independent of their natural size. */
+.sticker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
+.sticker-grid button { position: relative; width: 100%; aspect-ratio: 1; padding: 0; background: transparent; border-color: transparent; }
 .sticker-grid button:hover { background: var(--panel-2); }
-.sticker-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; transition: transform var(--dur) var(--ease-back); }
+.sticker-grid img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; transition: transform var(--dur) var(--ease-back); }
+.sticker-grid img:not([src]) { visibility: hidden; }
 .sticker-grid button:hover img { transform: scale(1.08); }
 .sticker-grid p { grid-column: 1 / -1; text-align: center; padding: 28px 14px; line-height: 1.6; }
