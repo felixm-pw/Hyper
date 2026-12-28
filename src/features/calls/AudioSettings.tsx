@@ -24,6 +24,7 @@ import {
   setRingbackVolume,
   setRingVolume,
   forgetMySounds,
+  hearMic,
   messageSound,
   ringbackSound,
   ringSound,
@@ -34,6 +35,10 @@ import {
   speakerDevice,
   type Mic,
 } from "@/features/calls/audio";
+import {
+  autoLevel, echoCancel, noiseMode, sensitivity, setAutoLevel, setEchoCancel, setNoiseMode, setSensitivity, strongProblem,
+  type GateLevel, type NoiseMode,
+} from "@/features/calls/voiceFilter";
 import { api } from "@/platform";
 import Icon from "@/components/icons/Icon";
 import { setSystemNotify, systemNotifyPref } from "@/features/notifications/systemNotify";
@@ -106,6 +111,14 @@ function Volume(props: {
   );
 }
 
+const NOISE: { mode: NoiseMode; label: string; hint: string }[] = [
+  { mode: "strong", label: "Strong", hint: "Removes typing, fans and other noise with AI, on this computer." },
+  { mode: "standard", label: "Standard", hint: "Built in and light. Quiets steady noise like a fan." },
+  { mode: "off", label: "Off", hint: "For music, or if another app already cleans up your voice." },
+];
+/** The sensitivity slider and its meter run from here to 0 dB. */
+const QUIETEST = -80;
+
 export default function AudioSettings() {
   const [mics, setMics] = createSignal<{ id: string; label: string }[]>([]);
   const [speakers, setSpeakers] = createSignal<{ id: string; label: string }[]>([]);
@@ -125,6 +138,13 @@ export default function AudioSettings() {
   // Mic test: open the chosen mic and show its level (after the volume).
   const [testing, setTesting] = createSignal(false);
   const [level, setLevel] = createSignal(0);
+  /** What the voice gate hears: before it decides whether to let it through. */
+  const [heard, setHeard] = createSignal<GateLevel | null>(null);
+  const [hearing, setHearing] = createSignal(false);
+  const listenBack = (on: boolean) => {
+    if (mic && on !== hearing()) hearMic(mic, on);
+    setHearing(on && !!mic);
+  };
   const [testError, setTestError] = createSignal<string | null>(null);
   let mic: Mic | null = null;
   let frame = 0;
@@ -134,6 +154,8 @@ export default function AudioSettings() {
     mic?.stop();
     mic = null;
     setLevel(0);
+    setHeard(null);
+    setHearing(false);
     setTesting(false);
   }
 
@@ -147,6 +169,7 @@ export default function AudioSettings() {
       return;
     }
     setTesting(true);
+    mic.onLevel(setHeard);
     void refresh(); // names show once access is granted
     const analyser = mic.context.createAnalyser();
     analyser.fftSize = 1024;
@@ -241,7 +264,71 @@ export default function AudioSettings() {
           <span class="mic-meter" classList={{ live: testing() }}>
             <span style={{ transform: `scaleX(${level()})` }} />
           </span>
+          <Show when={testing()}>
+            <label class="settings-check">
+              <input type="checkbox" checked={hearing()} onChange={(e) => listenBack(e.currentTarget.checked)} />
+              <span>Hear yourself, as others will (use headphones)</span>
+            </label>
+          </Show>
         </div>
+      </Section>
+
+      <Section title="Voice clean-up">
+        <div class="settings-field">
+          <span>Noise suppression</span>
+          <div class="settings-choice noise-choice" role="radiogroup" aria-label="Noise suppression">
+            <For each={NOISE}>
+              {(n) => (
+                <label class="settings-choice-option" classList={{ on: noiseMode() === n.mode }}>
+                  <input type="radio" name="noise" checked={noiseMode() === n.mode} onChange={() => setNoiseMode(n.mode)} />
+                  <strong>{n.label}</strong>
+                  <span class="settings-item-hint">{n.hint}</span>
+                </label>
+              )}
+            </For>
+          </div>
+          <Show when={noiseMode() === "strong" && strongProblem()}>
+            <span class="settings-item-hint error" role="status">{strongProblem()} Pick Strong again to retry.</span>
+          </Show>
+        </div>
+        <label class="settings-toggle">
+          <span>
+            <span>Set voice sensitivity for me</span>
+            <span class="settings-item-hint">Only sends sound while you&apos;re talking, going by how loud you usually are.</span>
+          </span>
+          <input type="checkbox" role="switch" checked={sensitivity() === "auto"}
+            onChange={(e) => setSensitivity(e.currentTarget.checked ? "auto" : -50)} />
+        </label>
+        <Show when={sensitivity() !== "auto"}>
+          <label class="settings-field settings-volume">
+            <span class="settings-volume-head">
+              <span>Voice sensitivity</span>
+              <span class="settings-volume-value">{sensitivity()} dB</span>
+            </span>
+            <span class="settings-item-hint">
+              Anything left of the handle isn&apos;t sent. {testing() ? "Talk, and put it just under where the bar goes." : "Start the microphone test above to see your level here."}
+            </span>
+            <span class="settings-volume-row">
+              <input type="range" class="gate-range" classList={{ open: heard()?.open }} min={QUIETEST} max={0} step={1} value={sensitivity()}
+                style={{ "--level": `${heard() ? Math.max(0, 100 - (heard()!.level / QUIETEST) * 100) : 0}%` }}
+                onInput={(e) => setSensitivity(e.currentTarget.valueAsNumber)} />
+            </span>
+          </label>
+        </Show>
+        <label class="settings-toggle">
+          <span>
+            <span>Remove echo</span>
+            <span class="settings-item-hint">Keeps your speakers out of your microphone. You can turn it off with headphones.</span>
+          </span>
+          <input type="checkbox" role="switch" checked={echoCancel()} onChange={(e) => setEchoCancel(e.currentTarget.checked)} />
+        </label>
+        <label class="settings-toggle">
+          <span>
+            <span>Even out my volume</span>
+            <span class="settings-item-hint">Turns you up when you&apos;re quiet and down when you&apos;re loud.</span>
+          </span>
+          <input type="checkbox" role="switch" checked={autoLevel()} onChange={(e) => setAutoLevel(e.currentTarget.checked)} />
+        </label>
       </Section>
 
       <Section title="Camera">

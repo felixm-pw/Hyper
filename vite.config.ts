@@ -4,10 +4,11 @@ import solid from "vite-plugin-solid";
 // Tauri expects a fixed dev-server port (see src-tauri/tauri.conf.json).
 export default defineConfig(({ mode }) => ({
   cacheDir: mode === "web" ? "node_modules/.vite-web" : "node_modules/.vite",
-  optimizeDeps:
-    mode === "web"
-      ? { include: ["matrix-js-sdk/lib/indexeddb-worker", "matrix-js-sdk/lib/rust-crypto/backup"] }
-      : undefined,
+  optimizeDeps: {
+    include: mode === "web" ? ["matrix-js-sdk/lib/indexeddb-worker", "matrix-js-sdk/lib/rust-crypto/backup"] : [],
+    // It finds its own files (a worklet, WebAssembly, the model) next to itself.
+    exclude: ["@workadventure/noise-suppression"],
+  },
   publicDir: mode === "web" ? "web-public" : "public",
   resolve: {
     tsconfigPaths: true,

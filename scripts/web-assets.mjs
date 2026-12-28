@@ -2,7 +2,9 @@ import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 const dir = "dist-web/";
 // 404.html is only for Pages: without it, a missing asset gets the home page.
-const assets = (await readdir(dir + "assets")).filter((file) => file !== "404.html").sort().map((file) => "/assets/" + encodeURIComponent(file));
+// Strong noise suppression (23 MB) is only fetched by those who use it: not kept for offline.
+const skip = /^(404\.html|df_bg-.*|DeepFilterNet3_onnx.*|deepfilternet-worklet-processor-.*)$/;
+const assets = (await readdir(dir + "assets")).filter((file) => !skip.test(file)).sort().map((file) => "/assets/" + encodeURIComponent(file));
 await copyFile("app-icon.png", dir + "icon.png");
 const files = ["/", "/manifest.webmanifest", "/icon.png", ...assets];
 const code = await readFile("scripts/worker.js", "utf8");

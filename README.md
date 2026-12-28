@@ -46,7 +46,7 @@ Hyper is a lightweight Matrix client for Windows, Linux and the web, with encryp
     <td width="33%" valign="top" align="center">
       <br>
       <p align="center"><img src="https://api.iconify.design/lucide/phone.svg?color=%237c6cf2" width="20" height="20">&nbsp; <b>Voice calls</b></p>
-      <p align="center">Calls in DMs and voice channels, with mute, deafen and per-person volume. Works with Element Call.</p>
+      <p align="center">Calls in DMs and voice channels, with AI noise removal, mute, deafen and per-person volume. Works with Element Call.</p>
       <br>
     </td>
     <td width="33%" valign="top" align="center">
@@ -70,6 +70,8 @@ Hyper is a lightweight Matrix client for Windows, Linux and the web, with encryp
 - Files, images and voice notes, with drag and drop and upload size checks (including matrix.org's Free and Premium limits)
 - Custom emoji with 7TV import, and optional WeChat, MSN Messenger and Yahoo Messenger packs
 - [Sticker imports](docs/stickers.md) from SignalStickers, images and ZIPs, with a searchable chat picker
+- Markdown, and code blocks with colours and line numbers. Pasted code becomes a block by itself (Ctrl+Shift+V pastes it as it is)
+- [Noise suppression and a voice gate](docs/voice.md) for your microphone, all on your computer
 - `/roll` (or `/roll 20`, `/roll 5-20`) and `/flip`, with animated dice and coins in Hyper and plain text in other Matrix apps
 - A media browser for each chat's images, links, videos, voice notes and files
 - A Notifications page to accept or decline invites
@@ -214,6 +216,8 @@ See the [deployment guide](docs/web.md#cloudflare-pages) for header checks, brow
 - [matrix-rust-sdk](https://github.com/matrix-org/matrix-rust-sdk) (Apache-2.0): sync, encryption, storage
 - [Tauri](https://tauri.app) (MIT / Apache-2.0) and [SolidJS](https://www.solidjs.com) (MIT)
 - [LiveKit](https://livekit.io) (Apache-2.0): calls
+- [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) (MIT / Apache-2.0), packaged by [WorkAdventure](https://github.com/workadventure/noise-suppression) (MIT): noise suppression
+- [highlight.js](https://highlightjs.org) (BSD-3-Clause): colours in code blocks
 - [Remix Icon](https://remixicon.com) (Apache-2.0): icons
 - [old-emoji-archive](https://github.com/felixm-pw/old-emoji-archive): WeChat, MSN Messenger and Yahoo Messenger emoji and logos, credited there
 - Quicksand by Andrew Paglinawan (SIL OFL 1.1): welcome screen font

@@ -1,8 +1,13 @@
 // Audio settings (kept in localStorage) and the microphone, shared by calls
-// and voice notes: the chosen input device, through a volume (gain) stage.
+// and voice notes: the chosen input device, cleaned up (voiceFilter.ts), through
+// a volume (gain) stage.
 // Also the chosen output device, which everything Hyper plays goes to.
 
 import { createSignal } from "solid-js";
+import {
+  autoLevel, createGate, createStrong, echoCancel, onVoiceSettings, strongFailed, strongLoaded, usedMode, VOICE_RATE,
+  voiceSettingsChanged, type Filter, type GateLevel,
+} from "@/features/calls/voiceFilter";
 import { saveSetting, synced } from "@/features/settings/settingsSync";
 import { DEFAULTS, soundBytes, upgradeSoundId } from "@/features/notifications/sounds";
 
@@ -37,6 +42,7 @@ export { micDevice };
 export function setMicDevice(id: string) {
   localStorage.setItem(MIC_DEVICE, id);
   setMicDevicePref(id);
+  voiceSettingsChanged(); // a call in progress moves over
 }
 
 // ------------------------------------------------------------ output device
@@ -63,6 +69,12 @@ export function outputContext(): AudioContext {
   contexts.add(c);
   sink(c as Sinkable);
   return c;
+}
+/** Play a microphone back to its owner (the mic test), on the chosen output. */
+export function hearMic(mic: Mic, on: boolean) {
+  if (!on) return mic.output.disconnect(mic.context.destination);
+  sink(mic.context as Sinkable);
+  mic.output.connect(mic.context.destination);
 }
 /** For a player that isn't on the page (on the page, they're picked up as they play). */
 export function routeOutput(el: HTMLMediaElement) {
@@ -106,57 +118,171 @@ export function setCallVolume(v: number) {
 }
 
 export type Mic = {
-  /** The microphone after the volume stage: what calls and recordings use. */
+  /** The microphone after everything below: what calls and recordings use. */
   stream: MediaStream;
   track: MediaStreamTrack;
   /** For level meters. */
   context: AudioContext;
   output: AudioNode;
+  /** Its level where the voice gate listens, a few times a second (null: stop). */
+  onLevel: (fn: ((l: GateLevel) => void) | null) => void;
   stop: () => void;
 };
 
-/** Open the chosen microphone (falls back to the default if it's gone). */
-export async function openMic(): Promise<Mic> {
+/** Open the chosen microphone. Falls back to the default if it's gone. */
+async function capture(processing: MediaTrackConstraints): Promise<MediaStream> {
   const constraints = (deviceId?: string): MediaStreamConstraints => ({
-    audio: {
-      deviceId: deviceId ? { exact: deviceId } : undefined,
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    },
+    audio: { deviceId: deviceId ? { exact: deviceId } : undefined, ...processing },
   });
+  const selected = micDevice();
+  try {
+    return await navigator.mediaDevices.getUserMedia(constraints(selected || undefined));
+  } catch (e) {
+    // Only retry if the saved device disappeared. Never retry a permission denial.
+    if (!selected || !(e instanceof DOMException) || !["OverconstrainedError", "NotFoundError"].includes(e.name)) throw e;
+    return navigator.mediaDevices.getUserMedia(constraints());
+  }
+}
+
+/** What the browser itself should do to the sound. Strong does its own, better. */
+const processing = (strong: boolean) => ({
+  channelCount: 1,
+  echoCancellation: echoCancel(),
+  noiseSuppression: !strong && usedMode() !== "off",
+  autoGainControl: !strong && autoLevel(),
+});
+
+/**
+ * The microphone, cleaned up: noise suppression, the voice gate, your volume.
+ * Settings apply while it's open. It opens at once: if Strong still has to
+ * load, the browser's own suppression fills in until then.
+ */
+export async function openMic(): Promise<Mic> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw Error("Microphone access requires HTTPS or localhost and a browser with audio capture.");
   }
   // Start Web Audio during the click so activation survives the permission dialog.
-  const context = new AudioContext();
+  let context = new AudioContext({ sampleRate: VOICE_RATE });
   void context.resume().catch(() => {});
   let raw: MediaStream | undefined;
   try {
-    const selected = micDevice();
+    let direct = usedMode() === "strong" && strongLoaded();
+    let applied = processing(direct);
+    let device = micDevice();
+    raw = await capture(applied);
+    let source: MediaStreamAudioSourceNode;
+    let canStrong = true;
     try {
-      raw = await navigator.mediaDevices.getUserMedia(constraints(selected || undefined));
-    } catch (e) {
-      // Only retry if the saved device disappeared. Never retry a permission denial.
-      if (!selected || !(e instanceof DOMException) || !["OverconstrainedError", "NotFoundError"].includes(e.name)) throw e;
-      raw = await navigator.mediaDevices.getUserMedia(constraints());
+      source = context.createMediaStreamSource(raw);
+    } catch {
+      // Firefox can't change a microphone's sample rate: use the microphone's.
+      void context.close().catch(() => {});
+      context = new AudioContext();
+      void context.resume().catch(() => {});
+      source = context.createMediaStreamSource(raw);
+      canStrong = context.sampleRate === VOICE_RATE;
+      if (!canStrong && usedMode() === "strong") {
+        strongFailed("Strong needs a 48 kHz microphone in this browser, so Standard is on.");
+        direct = false;
+      }
     }
     const gain = context.createGain();
     gain.gain.value = micGain();
     const out = context.createMediaStreamDestination();
-    context.createMediaStreamSource(raw).connect(gain).connect(out);
+    // Without the gate it still works, so that never stops a call.
+    const gate = await createGate(context).catch((e) => (console.warn("[voice] no gate:", e), null));
+    const entry: AudioNode = gate?.node ?? gain;
+    gate?.node.connect(gain);
+    gain.connect(out);
     gains.add(gain);
+    source.connect(entry);
+
+    let filter: Filter | null = null;
+    let stopped = false;
+    let running = false;
+    let again = false;
+    /** Bring what's open in line with the settings. One at a time; the last one wins. */
+    async function retune() {
+      gate?.follow(!!filter);
+      if (running) return void (again = true);
+      running = true;
+      try {
+        do {
+          again = false;
+          await apply();
+        } while (again && !stopped);
+      } catch (e) {
+        console.warn("[voice] couldn't change the microphone:", e);
+      } finally {
+        running = false;
+      }
+    }
+    async function apply() {
+      let next = filter;
+      const strong = canStrong && usedMode() === "strong";
+      if (strong && !filter) {
+        try {
+          next = await createStrong(context);
+        } catch (e) {
+          if (stopped) return;
+          console.warn("[voice]", e);
+          return strongFailed("Strong couldn't be loaded, so Standard is on."); // which brings us back here
+        }
+      } else if (!strong) next = null;
+      if (stopped) return next?.dispose();
+
+      const want = processing(!!next);
+      let fresh: MediaStream | null = null;
+      const same = (a: MediaTrackConstraints) => (Object.keys(want) as (keyof typeof want)[]).every((k) => k === "channelCount" || a[k] === want[k]);
+      if (device !== micDevice() || !same(applied)) {
+        const track = raw!.getAudioTracks()[0];
+        if (device === micDevice()) await track.applyConstraints(want).catch(() => {});
+        // Not every browser changes these on an open microphone: open it again.
+        if (device !== micDevice() || !same(track.getSettings())) fresh = await capture(want).catch((e) => (next !== filter && next?.dispose(), Promise.reject(e)));
+      }
+      if (stopped) {
+        fresh?.getTracks().forEach((t) => t.stop());
+        return next?.dispose();
+      }
+      const before = source;
+      if (fresh) source = context.createMediaStreamSource(fresh);
+      before.disconnect();
+      if (filter !== next) filter?.dispose();
+      if (next) {
+        if (filter !== next) next.node.connect(entry);
+        source.connect(next.node);
+      } else source.connect(entry);
+      if (fresh) {
+        raw?.getTracks().forEach((t) => t.stop());
+        raw = fresh;
+      }
+      filter = next;
+      gate?.follow(!!filter);
+      applied = want;
+      device = micDevice();
+    }
+    const off = onVoiceSettings(() => void retune());
+    if (direct || usedMode() === "strong") {
+      const ready = retune();
+      if (direct) await ready; // its files are here: it takes a moment, not a download
+    }
+
     const track = out.stream.getAudioTracks()[0];
+    const at = context;
     return {
       stream: out.stream,
       track,
       context,
       output: gain,
+      onLevel: (fn) => gate?.onLevel(fn),
       stop: () => {
+        stopped = true;
+        off();
         gains.delete(gain);
+        filter?.dispose();
         raw?.getTracks().forEach((t) => t.stop());
         track.stop();
-        context.close().catch(() => {});
+        at.close().catch(() => {});
       },
     };
   } catch (e) {

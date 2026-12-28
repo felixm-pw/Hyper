@@ -355,12 +355,12 @@ button.danger .ri { width: 18px; height: 18px; }
 .settings-choice-option {
   display: flex; flex-direction: column; gap: 2px; cursor: pointer; padding: 12px 14px; border-radius: 12px;
   background: var(--panel); border: 1px solid var(--border);
-  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+  transition: border-color var(--dur) var(--ease-out);
 }
 .settings-choice-option:hover { border-color: rgb(var(--ink) / 0.16); }
-.settings-choice-option.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.settings-choice-option.on { border-color: var(--accent); }
 .settings-choice-option input { position: absolute; opacity: 0; pointer-events: none; }
-.settings-choice-option:has(input:focus-visible) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+.settings-choice-option:has(input:focus-visible) { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
 
 /* a tiny window: sidebar, a message, the message box */
 .theme-preview {
@@ -638,3 +638,15 @@ button.danger.solid:hover:not(:disabled) { box-shadow: 0 0 18px rgba(239, 107, 1
   margin-top: -8px; padding: 8px 0; border-radius: 10px;
   background: var(--bg); border: 1px solid var(--border);
 }
+
+/* Audio → Voice clean-up */
+.noise-choice { grid-template-columns: repeat(3, 1fr); margin-top: 8px; }
+@media (max-width: 900px) { .noise-choice { grid-template-columns: 1fr; } }
+.settings-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; cursor: pointer; }
+.settings-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+/* your level shows in the track: grey until it's over the handle */
+.settings-volume input[type="range"].gate-range {
+  height: 10px; background: linear-gradient(to right, var(--muted) var(--level), var(--panel-2) var(--level));
+}
+.settings-volume input[type="range"].gate-range.open { background: linear-gradient(to right, var(--good) var(--level), var(--panel-2) var(--level)); }
+.settings-section > :is(.settings-field, .settings-toggle) + :is(.settings-field, .settings-toggle) { margin-top: 8px; }
