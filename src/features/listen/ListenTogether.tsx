@@ -1,19 +1,21 @@
 // Listen Together: a button in the chat's header, the pane it opens (built
-// like the chat settings), and a small player at the bottom of the sidebar
-// while you're listening. The session is in listening.ts, the video in
+// like the chat settings), the same thing as part of a call (ListenDock), and
+// a small player at the bottom of the sidebar while you're listening. The
+// session is in listening.ts, the video in
 // ListenPlayer.tsx.
 
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import Icon from "@/components/icons/Icon";
 import { createPanelMotion } from "@/motion";
 import { errorText } from "@/utils/errorText";
 import { blocked, duration, videoSlot } from "./ListenPlayer";
 import {
-  addLink, changeVolume, closePane, error, join, joinedIn, leave, level, look, mine, paneGone, paneOpen, paneShown,
+  addLink, changeVolume, closePane, dockedIn, error, join, joinedIn, leave, level, look, mine, paneGone, paneOpen, paneShown,
   person, place, playNext, setError, toggleMuted, togglePane, togglePlaying,
 } from "./listening";
 import { lookUp, meta, thumbnail } from "./youtube";
 import type { Song } from "./sync";
+import type { Place } from "./listening";
 import "./listen.css";
 
 const clock = (s: number) => {
@@ -36,7 +38,7 @@ export function ListenButton(props: { roomId: string; name: string }) {
     : "Listen together";
   return (
     <button class="icon glass" classList={{ "listen-live": listeners().length > 0 }}
-      title={label()} aria-label={label()} data-listen-toggle aria-pressed={paneOpen()}
+      title={label()} aria-label={label()} data-listen-toggle aria-pressed={paneOpen() || dockedIn(props.roomId)}
       onClick={() => togglePane({ id: props.roomId, name: props.name })}>
       <Icon name="music" />
     </button>
@@ -62,25 +64,6 @@ function ListenPane(props: { open: boolean; onGone: () => void }) {
   const joined = () => joinedIn()?.id === room();
   const session = () => look(room());
   const song = () => session().play?.song;
-  const queue = rows(() => session().queue);
-
-  const [link, setLink] = createSignal("");
-  const [busy, setBusy] = createSignal(false);
-  const [more, setMore] = createSignal<string>();
-  async function add(text = link().trim()) {
-    if (!text || busy()) return;
-    setBusy(true);
-    setError("");
-    setMore(undefined);
-    try {
-      setMore((await addLink(text)).more);
-      setLink("");
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div class="media-panel listen-pane" ref={panel} role="dialog" aria-label="Listen together">
@@ -113,69 +96,188 @@ function ListenPane(props: { open: boolean; onGone: () => void }) {
           )}
         </Show>
         <Show when={joined() || session().listeners.length}>
-          <div class="listen-people">
-            <span class="listen-faces" aria-hidden="true">
-              <For each={session().listeners.slice(0, 6)}>{(id) => (
-                <Show when={person(room(), id).avatar} fallback={<span>{person(room(), id).name![0]?.toUpperCase()}</span>}>
-                  {(src) => <img src={src()} alt="" draggable={false} />}
-                </Show>
-              )}</For>
-            </span>
-            <span class="muted">
-              {names(room(), session().listeners)} {session().listeners.length === 1 && !joined() ? "is" : "are"} listening
-            </span>
-            <Show when={joined()}>
-              <button class="danger listen-leave" onClick={leave}><Icon name="logout" /> Leave</button>
-            </Show>
-          </div>
+          <People room={room()} />
         </Show>
         <Show when={!joined()}>
-          <button class="primary listen-join" onClick={() => join()}>
-            <Icon name="headphone" /> {joinedIn() ? "Switch to this chat" : session().live ? "Join" : "Start listening"}
-          </button>
+          <JoinButton at={place()} />
         </Show>
         <Show when={joined() && blocked()}><p class="muted listen-note">Press play on the video to start it.</p></Show>
         <Show when={error()}><p class="error listen-note" role="alert">{error()}</p></Show>
       </section>
 
       <div class="room-settings-body listen-queue">
-        <h3>Up next<Show when={session().queue.length}> ({session().queue.length})</Show></h3>
-        <Show when={joined()}>
-          <form class="seventv-bar" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-            <input aria-label="YouTube link" placeholder="Paste a YouTube song or playlist link"
-              spellcheck={false} autocomplete="off" value={link()} onInput={(e) => setLink(e.currentTarget.value)} />
-            <button type="submit" disabled={!link().trim() || busy()}>{busy() ? "Adding…" : "Add"}</button>
-          </form>
-          <Show when={more()}>
-            {(list) => (
-              <button class="link listen-more" disabled={busy()}
-                onClick={() => void add(`https://www.youtube.com/playlist?list=${list()}`)}>
-                Add the whole playlist too
-              </button>
-            )}
-          </Show>
-        </Show>
-        <For each={queue()} fallback={<p class="muted listen-empty">The queue is empty.</p>}>
-          {(song) => (
-            <div class="listen-row" ref={(el) => whenSeen(el, song)}>
-              <button class="listen-row-art" disabled={!joined()} title="Play now" aria-label={`Play ${title(song)} now`}
-                onClick={() => mine()?.start(song.id)}>
-                <img src={thumbnail(song.video)} alt="" loading="lazy" draggable={false} />
-                <Icon name="play" />
-              </button>
-              <span class="listen-row-text">
-                <span title={title(song)}>{title(song)}</span>
-                <small>{artist(song) && `${artist(song)} · `}added by {person(room(), song.by).name!.replace(/^You$/, "you")}</small>
-              </span>
-              <Show when={joined()}>
-                <button class="icon small listen-row-remove" title="Remove" aria-label={`Remove ${title(song)}`}
-                  onClick={() => mine()?.remove(song.id)}><Icon name="close" /></button>
-              </Show>
-            </div>
-          )}
-        </For>
+        <Queue room={room()} />
       </div>
     </div>
+  );
+}
+
+/** The songs to come, and the box to add more. */
+function Queue(props: { room: string }) {
+  const room = () => props.room;
+  const joined = () => joinedIn()?.id === room();
+  const session = () => look(room());
+  const queue = rows(() => session().queue);
+
+  const [link, setLink] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
+  const [more, setMore] = createSignal<string>();
+  async function add(text = link().trim()) {
+    if (!text || busy()) return;
+    setBusy(true);
+    setError("");
+    setMore(undefined);
+    try {
+      setMore((await addLink(text)).more);
+      setLink("");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h3>Up next<Show when={session().queue.length}> ({session().queue.length})</Show></h3>
+      <Show when={joined()}>
+        <form class="seventv-bar" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+          <input aria-label="YouTube link" placeholder="Paste a YouTube song or playlist link"
+            spellcheck={false} autocomplete="off" value={link()} onInput={(e) => setLink(e.currentTarget.value)} />
+          <button type="submit" disabled={!link().trim() || busy()}>{busy() ? "Adding…" : "Add"}</button>
+        </form>
+        <Show when={more()}>
+          {(list) => (
+            <button class="link listen-more" disabled={busy()}
+              onClick={() => void add(`https://www.youtube.com/playlist?list=${list()}`)}>
+              Add the whole playlist too
+            </button>
+          )}
+        </Show>
+      </Show>
+      <For each={queue()} fallback={<p class="muted listen-empty">The queue is empty.</p>}>
+        {(song) => (
+          <div class="listen-row" ref={(el) => whenSeen(el, song)}>
+            <button class="listen-row-art" disabled={!joined()} title="Play now" aria-label={`Play ${title(song)} now`}
+              onClick={() => mine()?.start(song.id)}>
+              <img src={thumbnail(song.video)} alt="" loading="lazy" draggable={false} />
+              <Icon name="play" />
+            </button>
+            <span class="listen-row-text">
+              <span title={title(song)}>{title(song)}</span>
+              <small>{artist(song) && `${artist(song)} · `}added by {person(room(), song.by).name!.replace(/^You$/, "you")}</small>
+            </span>
+            <Show when={joined()}>
+              <button class="icon small listen-row-remove" title="Remove" aria-label={`Remove ${title(song)}`}
+                onClick={() => mine()?.remove(song.id)}><Icon name="close" /></button>
+            </Show>
+          </div>
+        )}
+      </For>
+    </>
+  );
+}
+
+/** Who's listening, and Leave if you are. */
+function People(props: { room: string }) {
+  const room = () => props.room;
+  const joined = () => joinedIn()?.id === room();
+  const session = () => look(room());
+  return (
+    <div class="listen-people">
+      <span class="listen-faces" aria-hidden="true">
+        <For each={session().listeners.slice(0, 6)}>{(id) => (
+          <Show when={person(room(), id).avatar} fallback={<span>{person(room(), id).name![0]?.toUpperCase()}</span>}>
+            {(src) => <img src={src()} alt="" draggable={false} />}
+          </Show>
+        )}</For>
+      </span>
+      <span class="muted">
+        {names(room(), session().listeners)} {session().listeners.length === 1 && !joined() ? "is" : "are"} listening
+      </span>
+      <Show when={joined()}>
+        <button class="danger listen-leave" onClick={leave}><Icon name="logout" /> Leave</button>
+      </Show>
+    </div>
+  );
+}
+
+const JoinButton = (props: { at: Place }) => (
+  <button class="primary listen-join" onClick={() => join(props.at)}>
+    <Icon name="headphone" /> {joinedIn() ? "Switch to this chat" : look(props.at.id).live ? "Join" : "Start listening"}
+  </button>
+);
+
+/**
+ * Listen Together as part of a call: a card beside the faces, with the video or
+ * the queue in it and the player under that. `open`: false while it leaves.
+ */
+export function ListenDock(props: { at: Place; open: boolean }) {
+  const room = () => props.at.id;
+  const joined = () => joinedIn()?.id === room();
+  const session = () => look(room());
+  const song = createMemo(() => session().play?.song, undefined, { equals: (a, b) => a?.id === b?.id });
+  createEffect(() => { const s = song(); if (s) void lookUp(s.video); });
+  // The video floats over the page, so it waits for the card to be in place.
+  const [settled, setSettled] = createSignal(false);
+  const timer = setTimeout(() => setSettled(true), 480);
+  onCleanup(() => clearTimeout(timer));
+  const [listing, setListing] = createSignal(false);
+  createEffect(on(joined, () => setListing(false), { defer: true }));
+  /** With nothing playing, there's only adding something to do. */
+  const showQueue = () => joined() && (listing() || !song());
+  return (
+    <section class="listen-dock" classList={{ joined: joined(), listing: showQueue() }} aria-label="Listen together">
+      <Show when={showQueue()} fallback={
+        <div class="listen-art">
+          <Show when={song()} keyed fallback={
+            <div class="listen-idle">
+              <Icon name="music" />
+              <span>Listen to something together</span>
+            </div>
+          }>
+            {(s) => (
+              <Show when={joined() && settled() && props.open} fallback={<Thumb song={s} />}>
+                <Thumb song={s} />
+                <div class="listen-dock-video" ref={videoSlot} />
+              </Show>
+            )}
+          </Show>
+        </div>
+      }>
+        <div class="listen-queue listen-dock-queue"><Queue room={room()} /></div>
+      </Show>
+      <div class="listen-dock-foot">
+        <Show when={song()} keyed>
+          {(s) => (
+            <div class="listen-dock-song">
+              <img class="listen-dock-thumb" src={thumbnail(s.video)} alt="" draggable={false} />
+              <span class="listen-row-text">
+                <span title={title(s)}>{title(s)}</span>
+                <small>{joined() ? artist(s) : `${names(room(), session().listeners)} ${session().listeners.length === 1 ? "is" : "are"} listening`}</small>
+              </span>
+            </div>
+          )}
+        </Show>
+        <Show when={joined()} fallback={<JoinButton at={props.at} />}>
+          <Show when={song()}><Progress /></Show>
+          <div class="listen-controls">
+            <Show when={song()}><PlayButton /><NextButton /></Show>
+            <Volume />
+            <Show when={song()}>
+              <button class="icon listen-dock-list" aria-pressed={listing()} onClick={() => setListing(!listing())}
+                title={listing() ? "Show the video" : "Up next, and add songs"} aria-label={listing() ? "Show the video" : "Up next"}>
+                <Icon name="playlist" />
+                <Show when={session().queue.length}><span class="listen-dock-count">{session().queue.length}</span></Show>
+              </button>
+            </Show>
+            <button class="icon listen-dock-leave" title="Stop listening" aria-label="Stop listening" onClick={leave}><Icon name="logout" /></button>
+          </div>
+        </Show>
+        <Show when={joined() && blocked()}><p class="listen-note">Press play on the video to start it.</p></Show>
+        <Show when={error()}><p class="error listen-note" role="alert">{error()}</p></Show>
+      </div>
+    </section>
   );
 }
 
@@ -203,10 +305,10 @@ function Thumb(props: { song: Song }) {
   return <img src={thumbnail(props.song.video)} alt="" draggable={false} />;
 }
 
-/** At the bottom of the sidebar while you're listening, like the voice bar. */
+/** At the bottom of the sidebar while you're listening, like the voice bar. Not when it's all in the call on screen. */
 export function ListenBar() {
   return (
-    <Show when={joinedIn()}>
+    <Show when={dockedIn(joinedIn()?.id ?? "") ? null : joinedIn()}>
       {(at) => {
         const song = () => look(at().id).play?.song;
         createEffect(() => { const s = song(); if (s) void lookUp(s.video); });

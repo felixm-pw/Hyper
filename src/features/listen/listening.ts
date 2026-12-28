@@ -74,12 +74,40 @@ const [place, setPlace] = createSignal<Place>({ id: "", name: "" });
 const [paneOpen, setPaneOpen] = createSignal(false);
 const [paneShown, setPaneShown] = createSignal(false);
 export { place, paneOpen, paneShown };
+
+// During a call it's part of the call instead of a pane (ListenDock): the chat
+// whose call is on screen, and whether the music shows in it.
+const [callRoom, setCallRoom] = createSignal<string | null>(null);
+const [dockOpen, setDockOpen] = createSignal(false);
+export { callRoom, dockOpen };
+export const dockedIn = (roomId: string) => callRoom() === roomId && dockOpen();
+function setDock(open: boolean, roomId = callRoom()) {
+  setDockOpen(open);
+  if (roomId) sessionIn(roomId)?.watch(open);
+}
+/** A chat's call came on screen. Music you're playing there, or its open pane, moves into it. */
+export function callShown(roomId: string) {
+  const pane = paneOpen() && place().id === roomId;
+  if (pane) closePane();
+  setPaneShown(false);
+  setCallRoom(roomId);
+  setDock(pane || joinedIn()?.id === roomId);
+}
+export function callHidden(roomId: string) {
+  if (callRoom() !== roomId) return;
+  setDock(false);
+  setCallRoom(null);
+}
 export function closePane() {
   setPaneOpen(false);
   sessions.get(place().id)?.watch(false);
 }
 export const paneGone = () => setPaneShown(false);
 export function togglePane(at: Place) {
+  if (callRoom() === at.id) {
+    setError("");
+    return setDock(!dockOpen());
+  }
   if (paneOpen()) return closePane();
   setError("");
   setPlace(at);
@@ -94,6 +122,7 @@ export function join(at = place()) {
   setError("");
   setJoinedIn(at);
   sessionIn(at.id)?.join();
+  if (callRoom() === at.id) setDock(true);
 }
 export function leave() {
   mine()?.leave();

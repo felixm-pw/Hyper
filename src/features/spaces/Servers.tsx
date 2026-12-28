@@ -16,6 +16,7 @@ import { duration, EASE, reducedMotion } from "@/motion";
 import { CameraButton, openPersonMenu, ShareButton } from "@/features/calls/CallStage";
 import { ownCamera, ownScreen, personDeafened, personMuted } from "@/features/calls/call";
 import { screenOf, videoOf } from "@/features/calls/video";
+import { Face } from "@/features/chat/sidebar/RoomFace";
 
 // ------------------------------------------------------------------ rail
 
@@ -485,8 +486,8 @@ export function VoiceBar(props: {
   onOpen: (where: VoicePlace) => void;
   /** Go to the chat a one-to-one call is in. */
   onOpenChat: (roomId: string) => void;
-  /** The name of the chat a one-to-one call is in. */
-  chatName: (roomId: string) => string | undefined;
+  /** The chat a one-to-one call is in. */
+  chat: (roomId: string) => Room | undefined;
 }) {
   // Shown for as long as you're in a call (not while it's still ringing for
   // you); where it is rides along with the call (it may be unknown, e.g. joined
@@ -519,6 +520,12 @@ export function VoiceBar(props: {
   };
   const where = () => (last().voice ? (place() ? `Go to ${place()!.channel.name}` : undefined) : "Go to the call");
   const place = () => last().place;
+  /** Whose picture to show: who you're calling, or the server the voice channel is in. */
+  const face = (): Room => {
+    const l = last();
+    if (l.voice) return { ...l.place?.server, id: l.place?.server.id ?? "", name: l.place?.server.name ?? "Voice" } as Room;
+    return props.chat(l.roomId ?? "") ?? { id: l.roomId ?? "", name: "Call" };
+  };
   const [shown, setShown] = createSignal(live());
   const [leaving, setLeaving] = createSignal(false);
   let el: HTMLDivElement | undefined;
@@ -566,11 +573,13 @@ export function VoiceBar(props: {
             disabled={last().voice && !place()}
             onClick={go}
           >
+            <Face room={face()} />
+            <span class="voice-status-text">
             <span class="voice-status-state">{state()}</span>
             <span class="voice-status-name">
               <Show
                 when={last().voice && place()}
-                fallback={last().voice ? "Voice channel" : (props.chatName(last().roomId ?? "") ?? "Call")}
+                fallback={last().voice ? "Voice channel" : (props.chat(last().roomId ?? "")?.name ?? "Call")}
               >
                 {(p) => (
                   <>
@@ -580,6 +589,7 @@ export function VoiceBar(props: {
                   </>
                 )}
               </Show>
+            </span>
             </span>
           </button>
           <div class="voice-status-controls">

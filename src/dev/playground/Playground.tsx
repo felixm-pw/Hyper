@@ -1,6 +1,7 @@
 // Dev-only motion playground with fake data: open http://localhost:1420/#playground
 // (no Rust backend needed). Not included in production builds.
 
+import { pasteCode, typingCode } from "@/features/chat/composer/codeInput";
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import type { Category as ChannelCategory, Channel, Emoji, Invite, Item, Member, PackImage, Packs, Person, Profile, Room, RoomDetails, Server, UserPreview } from "@/types";
@@ -424,6 +425,9 @@ export default function Playground() {
     // YouTube: a link on its own, a short link with text
     msg(true, "https://www.youtube.com/watch?v=bEJ97p1SPtE"),
     msg(false, "lol watch this https://youtu.be/dQw4w9WgXcQ?t=10"),
+    // markdown, and a code block
+    msg(false, "**Markdown** works *too*, with ~~less~~ `inline code` and [links](https://matrix.org)\n# A heading\n> a quote\n> on two lines\n- one\n- two\n  - and inside it\n1. first\n2. second"),
+    msg(true, "try this:\n```ts\n// Greets everyone, once.\nexport function greet(names: string[], loud = false) {\n  const seen = new Set<string>();\n\n  for (const name of names) {\n    if (seen.has(name)) continue;\n    seen.add(name);\n    console.log(loud ? `HI ${name.toUpperCase()}!` : `hi ${name}`);\n  }\n  return seen.size; // 0 if nobody came\n}\n```\nlooks good?"),
   ]);
   // A draft per chat, as in Composer.tsx (drafts.ts).
   const draftKey = () => current()?.id ?? "";
@@ -875,7 +879,7 @@ export default function Playground() {
             setServer(w.server.id);
             openFakeChannel(w.channel);
           }}
-          chatName={(id) => roomList.find((r) => r.id === id)?.name}
+          chat={(id) => roomList.find((r) => r.id === id)}
           onOpenChat={(id) => {
             const dm = roomList.find((r) => r.id === id);
             if (!dm) return;
@@ -1058,6 +1062,8 @@ export default function Playground() {
                           setEditingId(null);
                           input.focus();
                           const body = t?.trim();
+                          if (body === "" && it.caption == null)
+                            return setItems((x) => x.id === it.id, { kind: "deleted", body: "Message deleted", html: null, mediaUrl: null, deletable: false, editable: false });
                           if (!body || body === (it.caption ?? it.body)) return;
                           if (it.caption != null) setItems((x) => x.id === it.id, { caption: body, html: null, edited: true });
                           else setItems((x) => x.id === it.id, { body, html: null, edited: true });
@@ -1136,11 +1142,13 @@ export default function Playground() {
                     onValue={(v) => {
                       const prev = text();
                       setText(v);
-                      suggest.onTyped(prev, v);
+                      if (!typingCode(input)) suggest.onTyped(prev, v);
                     }}
+                    onPaste={(e) => pasteCode(e, input)}
                     onKeyDown={(e) => {
                       if (suggest.onKeyDown(e)) return;
                       if (e.key === "Enter" && !e.shiftKey) {
+                        if (typingCode(input)) return;
                         e.preventDefault();
                         send();
                       } else if (e.key === "Escape" && replying()) {

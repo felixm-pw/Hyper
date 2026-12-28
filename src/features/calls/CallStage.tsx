@@ -14,7 +14,7 @@
 // it reads as the header itself growing. It sits over the messages (they don't
 // move). Closing plays it all back the other way, then calls onGone.
 
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import type { Room } from "@/types";
 import {
   activeCall,
@@ -47,6 +47,8 @@ import { devToolsPref } from "@/features/settings/prefs";
 import { callStatsShown } from "@/dev/previews/devPreviews";
 import { Avatar, Backdrop, createAvatar, fallbackColor } from "@/features/chat/sidebar/RoomFace";
 import Icon from "@/components/icons/Icon";
+import { ListenDock } from "@/features/listen/ListenTogether";
+import { callHidden, callShown, dockedIn } from "@/features/listen/listening";
 import { duration, EASE, reducedMotion } from "@/motion";
 
 
@@ -69,6 +71,21 @@ export default function CallStage(props: {
     const s = Math.max(0, Math.floor((now() - (activeCall()?.startedAt ?? now())) / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
+  // Music you're listening to together sits in the call, beside the faces.
+  const talking = () => props.open && props.stage === "connected";
+  createEffect(() => {
+    if (!talking()) return;
+    const id = props.room.id;
+    untrack(() => callShown(id));
+    onCleanup(() => callHidden(id));
+  });
+  const docked = () => talking() && dockedIn(props.room.id);
+  const [dockShown, setDockShown] = createSignal(false); // stays while it slides away
+  createEffect(on(docked, (on) => {
+    if (on) return setDockShown(true);
+    const timer = setTimeout(() => setDockShown(false), reducedMotion() ? 0 : 420);
+    onCleanup(() => clearTimeout(timer));
+  }));
   const them = createAvatar(() => props.room);
   const mine = createAvatar(() => props.me);
   let el!: HTMLDivElement;
@@ -158,10 +175,14 @@ export default function CallStage(props: {
   // The content is laid out for the finished size (half the chat), so the
   // faces don't drift while the bar grows; it's revealed as the bar grows.
   // (Sharing a screen: most of it.)
-  const fraction = () => (sharing() ? 0.72 : 0.5);
-  const setFull = () =>
-    el.style.setProperty("--full", `${Math.round((el.parentElement?.clientHeight ?? 0) * fraction())}px`);
-  createEffect(on(sharing, () => setFull(), { defer: true }));
+  // (With music in it: as much as its card needs.)
+  const chatHeight = () => el.parentElement?.clientHeight ?? 0;
+  const fraction = () => (sharing() ? 0.72 : docked() ? Math.max(0.5, Math.min(0.68, 440 / (chatHeight() || 1))) : 0.5);
+  const setFull = () => {
+    el.style.setProperty("--full", `${Math.round(chatHeight() * fraction())}px`);
+    el.style.setProperty("--stage", `${fraction() * 100}%`);
+  };
+  createEffect(on([sharing, () => docked()], () => setFull(), { defer: true }));
   const resize = new ResizeObserver(setFull);
   onCleanup(() => resize.disconnect());
 
@@ -217,7 +238,7 @@ export default function CallStage(props: {
       class="call-stage"
       ref={el}
       style={{ "--c": fallbackColor(props.room) }}
-      classList={{ ringing: props.stage !== "connected", video: anyVideo(), voice: voice(), sharing: sharing() }}
+      classList={{ ringing: props.stage !== "connected", video: anyVideo(), voice: voice(), sharing: sharing(), docked: docked() }}
       role="region"
       aria-label={`Call with ${props.room.name}`}
     >
@@ -329,6 +350,7 @@ export default function CallStage(props: {
         </div>
       </Show>
       </div>
+      <Show when={dockShown()}><ListenDock at={{ id: props.room.id, name: props.room.name }} open={docked()} /></Show>
     </div>
   );
 }

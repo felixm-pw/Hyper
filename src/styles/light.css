@@ -38,6 +38,7 @@
 /* white slider knobs need an edge */
 [data-theme="light"] .listen-range::-webkit-slider-thumb { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 4px rgb(0 0 0 / 0.28); }
 [data-theme="light"] .listen-range::-moz-range-thumb { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 4px rgb(0 0 0 / 0.28); }
+[data-theme="light"] .listen-range::-moz-range-thumb { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 4px rgb(0 0 0 / 0.28); }
 /* call buttons sit on the pale glow */
 [data-theme="light"] .call-camera:not(.on, .live, .muted) { background: rgb(255 255 255 / 0.6); color: var(--text); box-shadow: 0 0 0 1px rgb(var(--ink) / 0.1); }
 [data-theme="light"] .call-camera:not(.on, .live, .muted):hover:not(:disabled) { background: #fff; }

@@ -148,28 +148,31 @@
 
 /* ---- voice bar: you're in a voice channel (bottom of the sidebar) ---- */
 .voice-status {
-  /* where you are on one line, the controls in a row under it */
-  flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px;
+  /* their picture, how the call is and who with; the buttons on the right, hang up last */
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 8px;
   animation: voice-status-in 260ms var(--ease-out) both;
 }
 .voice-status-where {
-  min-width: 0; display: flex; align-items: baseline; gap: 6px;
-  padding: 2px 4px; border: none; background: none; text-align: left; border-radius: 6px;
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+  padding: 2px 4px 2px 2px; border: none; background: none; text-align: left; border-radius: 6px;
 }
 .voice-status-where:hover:not(:disabled) { background: rgb(var(--ink) / 0.05); border: none; }
-.voice-status-state { flex: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--good); }
+.voice-status .face { flex: none; display: flex; }
+.voice-status .avatar { width: 32px; height: 32px; border-radius: 50%; font-size: 13px; box-shadow: none; }
+.voice-status-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
+.voice-status-state { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 700; color: var(--good); }
 .voice-status.connecting .voice-status-state { color: #e0a33a; }
 /* server › channel: the server gives way first when it's tight */
-.voice-status-name { flex: 1 1 auto; display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.voice-status-name { display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .voice-status-name > span { overflow: hidden; text-overflow: ellipsis; }
 .voice-status-server { flex: 0 1 auto; min-width: 24px; }
 .voice-status-channel { flex: 0 0 auto; max-width: 70%; }
 .voice-status-name .ri { flex: none; width: 14px; height: 14px; opacity: 0.8; align-self: center; }
-.voice-status-leave { flex: 1 1 0; min-width: 0; height: 32px; color: var(--muted); }
-.voice-status-leave:hover:not(:disabled) { color: #fff; background: #e5484d; border-color: #e5484d; }
+.voice-status-leave { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: #fff; background: #e5484d; border-color: #e5484d; }
+.voice-status-leave:hover:not(:disabled) { color: #fff; background: #cf3b40; border-color: #cf3b40; }
 .voice-status-leave .ri { transform: rotate(135deg); }
 .voice-status-controls { flex: none; display: flex; gap: 6px; }
-.voice-status-toggle { flex: 1 1 0; min-width: 0; height: 32px; color: var(--muted); position: relative; }
+.voice-status-toggle { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: var(--muted); position: relative; }
 .voice-status-toggle:hover:not(:disabled) { color: var(--text); }
 .voice-status-toggle.on { color: #f2555a; }
 .voice-status-toggle.on:hover:not(:disabled) { color: #ff6b70; }

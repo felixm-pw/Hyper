@@ -630,7 +630,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
             selectServer(w.server.id);
             void open({ id: w.channel.id, name: w.channel.name, avatar: w.server.avatar, channel: "voice" });
           }}
-          chatName={(id) => rooms.find((r) => r.id === id)?.name}
+          chat={(id) => rooms.find((r) => r.id === id)}
           onOpenChat={(id) => {
             const dm = rooms.find((r) => r.id === id);
             if (!dm) return;

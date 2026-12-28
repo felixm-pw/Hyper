@@ -1,6 +1,6 @@
 # Listen Together
 
-Open a chat and press the music button in its header. **Start listening** (or **Join**, if someone already is), then paste a YouTube video or playlist link. Everyone listening shares one queue and hears the same moment of the same song. Play, pause, seek, skip and queue changes apply to everyone. Volume is yours alone. The video shows in the pane. Close the pane and the music plays on, with small controls at the bottom of the sidebar in every chat.
+Open a chat and press the music button in its header. **Start listening** (or **Join**, if someone already is), then paste a YouTube video or playlist link. Everyone listening shares one queue and hears the same moment of the same song. Play, pause, seek, skip and queue changes apply to everyone. Volume is yours alone. The video shows in the pane. In a call it moves into the call instead: a card beside the faces with the video, the player and the queue (a slim bar along the bottom when there's little room). The music button shows and hides it. Close the pane and the music plays on, with small controls at the bottom of the sidebar in every chat.
 
 It works in chats with up to 50 people, all using Hyper. A session lasts as long as someone is listening.
 
