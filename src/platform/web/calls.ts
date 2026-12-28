@@ -1,4 +1,4 @@
-import { RoomEvent, type MatrixClient } from "matrix-js-sdk";
+import { RoomEvent, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk";
 import {
   MatrixRTCSessionEvent as Event,
   MatrixRTCSessionManagerEvents as Manager,
@@ -6,12 +6,64 @@ import {
   isLivekitTransport,
 } from "matrix-js-sdk/lib/matrixrtc";
 import type { CallKey } from "@/types";
+import { sendToDevices, track, type Device } from "./devices";
 import { emit } from "./events";
 import { client } from "./session";
 import { room } from "./timeline";
 
 let leave: (() => Promise<void>) | undefined;
+/** Wait this long before each new try at someone who didn't get our call's key. */
+const RETRY_MS = [1500, 4000, 10_000, 20_000];
+
+/**
+ * Hyper for desktop shares its key the older way, as an event in the chat, and
+ * only knows the others' from there too. (Its call memberships carry a session.)
+ */
+const KEYS_EVENT = "io.element.call.encryption_keys";
+const isDesktop = (session: MatrixRTCSession | undefined, d: Device) =>
+  !!session?.memberships.some((m) => m.userId === d.userId && m.deviceId === d.deviceId && m.applicationData["io.hyper.session"]);
+/** Only in encrypted chats: anywhere else the server could read the key. */
+async function postKey(c: MatrixClient, { room_id: roomId, keys }: Record<string, unknown>) {
+  if (typeof roomId !== "string") return;
+  if (!(await c.getCrypto()?.isEncryptionEnabledInRoom(roomId))) return console.warn("[call] this chat isn't encrypted, so Hyper for desktop can't hear you here");
+  const content = { keys: [keys], device_id: c.getDeviceId(), call_id: "", sent_ts: Date.now() };
+  await c.sendEvent(roomId, KEYS_EVENT as never, content as never);
+}
+/** Someone's key from an event in the chat, if it is one. */
+async function keysIn(c: MatrixClient, ev: MatrixEvent): Promise<CallKey[]> {
+  if (ev.isEncrypted()) await c.decryptEventIfNeeded(ev);
+  const { device_id: device, keys } = ev.getContent();
+  if (ev.getType() !== KEYS_EVENT || typeof device !== "string" || !Array.isArray(keys)) return [];
+  const identity = `${ev.getSender()}:${device}`;
+  if (identity === `${c.getUserId()}:${c.getDeviceId()}`) return [];
+  return keys.filter((k) => typeof k?.key === "string" && Number.isInteger(k.index)).map((k) => ({ identity, index: k.index, key: k.key }));
+}
+
+/**
+ * How the SDK hands out the key to our sound. Its own way sends to everyone in
+ * the call at once, and if one can't be reached (say, a login that closed
+ * mid-call, which stays listed for hours) nobody gets it, and it doesn't say so:
+ * the call connects, in silence.
+ */
+async function sendKeys(c: MatrixClient, type: string, devices: Device[], payload: Record<string, unknown>) {
+  const session = current ?? joining;
+  await track(c, [...new Set(devices.map((d) => d.userId))]).catch((e) => console.warn("[call] couldn't look up devices:", e));
+  if (devices.some((d) => isDesktop(session, d)))
+    void postKey(c, payload).catch((e) => console.warn("[call] couldn't send Hyper for desktop our key:", e));
+  let missed = await sendToDevices(c, type, devices, payload).catch(() => devices);
+  void (async () => {
+    for (const ms of RETRY_MS) {
+      if (!missed.length) return;
+      await new Promise((r) => setTimeout(r, ms));
+      if (!session || (current ?? joining) !== session) return; // the call's over
+      missed = await sendToDevices(c, type, missed, payload).catch(() => missed);
+    }
+    if (missed.length) console.warn("[call] can't be reached, so they can't hear you:", missed.map((d) => `${d.userId} ${d.deviceId}`).join(", "));
+  })();
+}
+
 export function bindCalls(c: MatrixClient) {
+  c.encryptAndSendToDevice = (type, devices, payload) => sendKeys(c, type, devices, payload);
   const watched = new WeakSet<MatrixRTCSession>();
   c.matrixRTC.on(Manager.SessionStarted, (roomId, session) => {
     if (watched.has(session)) return;
@@ -41,6 +93,8 @@ const status = (muted: boolean, deafened: boolean) => ({
   "io.hyper.deafened": deafened,
 });
 let current: MatrixRTCSession | undefined;
+/** The call being joined: not `current` until its key is there. */
+let joining: MatrixRTCSession | undefined;
 let generation = 0;
 export const calls = {
   async callJoin(id: string, ring: boolean, muted: boolean, deafened: boolean) {
@@ -84,13 +138,26 @@ export const calls = {
       if (current === session) emit("callKey", id, k);
       else keys.push(k);
     };
+    const posted = (ev: MatrixEvent, r: Room | undefined, _toStart?: boolean, _removed?: boolean, data?: { liveEvent?: boolean }) => {
+      if (r?.roomId !== id || !data?.liveEvent) return;
+      void keysIn(c, ev).then((found) => {
+        if (current !== session && joining !== session) return;
+        for (const k of found) {
+          if (current === session) emit("callKey", id, k);
+          else keys.push(k);
+        }
+      });
+    };
     session.on(Event.EncryptionKeyChanged, receive);
+    c.on(RoomEvent.Timeline, posted);
     leave = async () => {
       session.off(Event.EncryptionKeyChanged, receive);
-      current = undefined;
+      c.off(RoomEvent.Timeline, posted);
+      current = joining = undefined;
       leave = undefined;
       await session.leave(3000);
     };
+    joining = session;
     try {
       session.join({ userId, deviceId, memberId: crypto.randomUUID() }, [focus], {
         manageMediaKeys: true,

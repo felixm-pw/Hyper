@@ -1,8 +1,8 @@
 // Listen Together's messages: encrypted device to device, so they never show
 // up in the chat, count as unread or set off a phone.
-import { UserId, type OlmMachine } from "@matrix-org/matrix-sdk-crypto-wasm";
 import { ClientEvent, type MatrixClient } from "matrix-js-sdk";
 import type { ClientApi } from "../contracts";
+import { sendToDevices, track } from "./devices";
 import { emit } from "./events";
 import { client } from "./session";
 import { room } from "./timeline";
@@ -17,24 +17,6 @@ export function bindListen(c: MatrixClient) {
     if (typeof roomId !== "string" || c.getRoom(roomId)?.getMember(encryptionInfo.sender)?.membership !== "join") return;
     emit("listen", { roomId, userId: encryptionInfo.sender, deviceId: encryptionInfo.senderDevice, content: body });
   });
-}
-
-/**
- * Know these people's devices. In an encrypted chat the SDK already does; for
- * others it only looks them up in passing, and then won't encrypt to them.
- * Its public API has no way to ask, hence the reach inside (these are the
- * steps its own shareRoomHistoryWithUser takes).
- */
-async function track(c: MatrixClient, users: string[]) {
-  const { olmMachine, outgoingRequestProcessor } = c.getCrypto() as unknown as {
-    olmMachine: OlmMachine;
-    outgoingRequestProcessor: { makeOutgoingRequest(request: unknown): Promise<void> };
-  };
-  const known = new Set([...(await olmMachine.trackedUsers())].map(String));
-  const fresh = users.filter((u) => !known.has(u));
-  if (!fresh.length) return;
-  await outgoingRequestProcessor.makeOutgoingRequest(olmMachine.queryKeysForUsers(fresh.map((u) => new UserId(u))));
-  await olmMachine.updateTrackedUsers(fresh.map((u) => new UserId(u))); // and hear about new devices
 }
 
 export const listen: Pick<ClientApi, "sendListen"> = {
@@ -52,13 +34,7 @@ export const listen: Pick<ClientApi, "sendListen"> = {
       .filter((d) => !(d.userId === c.getUserId() && d.deviceId === c.getDeviceId()))
       .filter((d) => !to || to.some((p) => p.userId === d.userId && p.deviceId === d.deviceId));
     if (!devices.length) return;
-    // One at a time: given several, the SDK gives up on all of them if one can't
-    // be reached, like an old login that has run out of keys. Those are skipped.
-    const payload = { room_id: roomId, body: content };
-    const sealed = await Promise.allSettled(devices.map((d) => crypto.encryptToDeviceMessages(TYPE, [d], payload)));
-    const done = sealed.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
-    const batch = done.flatMap((d) => d.batch);
-    if (batch.length < devices.length) console.warn(`[listen] ${devices.length - batch.length} of ${devices.length} devices can't be reached`);
-    if (batch.length) await c.queueToDevice({ eventType: done[0].eventType, batch });
+    const missed = await sendToDevices(c, TYPE, devices, { room_id: roomId, body: content });
+    if (missed.length) console.warn(`[listen] ${missed.length} of ${devices.length} devices can't be reached`);
   },
 };
