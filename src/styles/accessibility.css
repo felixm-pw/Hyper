@@ -7,3 +7,9 @@
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
   animation: none !important; transition: none !important;
 }
+
+/* Spinners say "still working": stopped, they'd look stuck. They turn slowly instead. */
+@media (prefers-reduced-motion: reduce) {
+  .call-stage.ringing .call-spinner { animation-duration: 2.4s, 1ms !important; }
+}
+.reduce-motion .call-stage.ringing .call-spinner { animation: fx-spin 2.4s linear infinite !important; opacity: 1; }

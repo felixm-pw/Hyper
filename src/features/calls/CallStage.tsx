@@ -24,9 +24,12 @@ import {
   decline,
   hangUp,
   inCall,
+  isSpeaking,
   joinVoice,
   ownCamera,
   ownScreen,
+  personDeafened,
+  personMuted,
   screenSwitching,
   setCamera,
   setMicMuted,
@@ -41,6 +44,7 @@ import {
   videoStats,
 } from "@/features/calls/call";
 import { isTestCamera, screenFeeds, videoFeeds, videoOf } from "@/features/calls/video";
+import CallInfo from "@/features/calls/CallInfo";
 import { openContextMenu } from "@/components/overlays/ContextMenu";
 import { MAX_USER_VOLUME, setUserVolume, userVolume } from "@/features/calls/userVolumes";
 import { devToolsPref } from "@/features/settings/prefs";
@@ -102,6 +106,8 @@ export default function CallStage(props: {
   const anyVideo = () => !!themVideo() || others().length > 0 || !!ownCamera();
 
   // Shared screens: theirs first, then yours. One is big; any more sit in the strip.
+  /** They can't be heard: muted, or deafened (which mutes too). */
+  const quiet = (id: string) => talking() && (personMuted(props.room.id, id) || personDeafened(props.room.id, id));
   const nameOf = (id: string) => (id === themId() ? props.room.name : id.replace(/^@/, "").split(":")[0]);
   type Spot = { id: string; stream: MediaStream; label: string; mirror?: boolean; camera?: string };
   const shares = (): Spot[] => [
@@ -246,6 +252,7 @@ export default function CallStage(props: {
         <CallStats nameOf={nameOf} />
       </Show>
       <Backdrop room={props.room} has={them.has()} />
+      <Show when={props.stage === "connected"}><CallInfo /></Show>
       <div class="call-inner">
       <Show when={big()}>
         {(s) => (
@@ -277,7 +284,7 @@ export default function CallStage(props: {
         <Show when={!voice()}>
           <div
             class="call-face them"
-            classList={{ video: !!themVideo() && spotCam() !== themId() }}
+            classList={{ video: !!themVideo() && spotCam() !== themId(), speaking: talking() && !quiet(themId()) && isSpeaking(themId()) }}
             ref={face}
             onContextMenu={(e) => openPersonMenu(e, themId(), props.room.name)}
           >
@@ -285,6 +292,7 @@ export default function CallStage(props: {
             <Show when={spotCam() !== themId() && themVideo()} keyed>
               {(s) => <Feed stream={s} />}
             </Show>
+            <MutedMark on={quiet(themId())} />
             <span class="call-dim" aria-hidden="true" />
             <span class="call-spinner" aria-hidden="true" />
           </div>
@@ -293,15 +301,17 @@ export default function CallStage(props: {
           {([id, s]) => (
             <div
               class="call-face other video"
+              classList={{ speaking: !quiet(id) && isSpeaking(id) }}
               style={{ "--c": fallbackColor({ id, name: id }) }}
               onContextMenu={(e) => openPersonMenu(e, id, nameOf(id))}
             >
               <Feed stream={s} />
+              <MutedMark on={quiet(id)} />
               <span class="call-face-name">{id.replace(/^@/, "").split(":")[0]}</span>
             </div>
           )}
         </For>
-        <div class="call-face me" classList={{ video: !!ownCamera() && spotCam() !== "me" }} style={{ "--c": fallbackColor(props.me) }}>
+        <div class="call-face me" classList={{ video: !!ownCamera() && spotCam() !== "me", speaking: talking() && isSpeaking(props.me.userId ?? props.me.id) }} style={{ "--c": fallbackColor(props.me) }}>
           <Avatar room={props.me} has={mine.has()} onError={mine.fail} />
           <Show when={spotCam() !== "me" && ownCamera()} keyed>
             {(s) => <Feed stream={s} mirror={!isTestCamera(s)} />}
@@ -352,6 +362,15 @@ export default function CallStage(props: {
       </div>
       <Show when={dockShown()}><ListenDock at={{ id: props.room.id, name: props.room.name }} open={docked()} /></Show>
     </div>
+  );
+}
+
+/** Over someone who muted: dark with a red mic (a small one in the corner of a camera). */
+function MutedMark(props: { on: boolean }) {
+  return (
+    <span class="call-muted" classList={{ on: props.on }} role="img" aria-label="Muted" aria-hidden={!props.on}>
+      <Icon name="micOff" />
+    </span>
   );
 }
 

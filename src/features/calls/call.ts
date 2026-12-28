@@ -27,6 +27,7 @@ import type { CallMembers, Channel, Server } from "@/types";
 import { callVolume, onCallVolume, openMic, outputContext, type Mic } from "@/features/calls/audio";
 import { userVolume } from "@/features/calls/userVolumes";
 import { fitScreen } from "@/features/calls/screenFit";
+import { recordCall } from "@/features/calls/callReport";
 import { startRinging, stopRinging } from "@/features/calls/ringer";
 import { followNode, followTrack, onTalking, stopAll as stopFollowing } from "@/features/calls/speech";
 import { CAMERA, clearFeeds, fakeCamera, fakeScreen, openCamera, screenFeeds, setFeed, setScreen, stopStream, videoFeeds } from "@/features/calls/video";
@@ -392,6 +393,7 @@ export const ownScreen = myScreen;
 export const screenSwitching = screenBusy;
 let publishedScreen: LocalVideoTrack | null = null;
 let stopFitting: (() => void) | null = null;
+let stopRecording: (() => void) | null = null;
 
 async function publishScreen() {
   const stream = myScreen();
@@ -607,6 +609,7 @@ async function connect(roomId: string, ring: boolean) {
 
     await room.connect(joined.url, joined.jwt);
     if (cancelled()) return;
+    stopRecording = recordCall(room, () => SHARE_QUALITY[shareQuality].label);
     const input = early ?? (await capture());
     if (!input || cancelled()) return;
     input.track.enabled = !silenced();
@@ -656,6 +659,8 @@ async function teardown() {
   stopFollowing();
   unfollow.clear();
   setSpeakers(new Set<string>());
+  stopRecording?.();
+  stopRecording = null;
   const r = room;
   room = null;
   keys = null;

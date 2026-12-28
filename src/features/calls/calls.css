@@ -26,7 +26,15 @@
   padding-top: 56px; /* below the header row */
 }
 .call-people { display: flex; align-items: center; gap: 28px; }
-.call-face { position: relative; }
+.call-face { position: relative; isolation: isolate; }
+/* talking: your accent colour glows out from behind them */
+.call-face::before {
+  content: ""; position: absolute; z-index: -1; inset: -12px; border-radius: 38px;
+  background: var(--accent); filter: blur(18px); opacity: 0; transform: scale(0.86); pointer-events: none;
+  transition: opacity 480ms var(--ease-out), transform 480ms var(--ease-out);
+}
+.call-face.speaking::before { opacity: 0.9; transform: none; transition-duration: 140ms, 220ms; }
+.call-stage.closing .call-face::before { opacity: 0; }
 .call-face .avatar {
   width: 96px; height: 96px; border-radius: 27px; font-size: 36px;
   box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.35 * var(--shade)));
@@ -40,9 +48,18 @@
 .call-stage.ringing .call-dim { animation: call-fade-in 320ms var(--ease-out) 420ms both; }
 .call-stage.ringing .call-spinner {
   animation: fx-spin 0.9s linear infinite, call-fade-in 320ms var(--ease-out) 480ms both;
+  will-change: transform; /* keeps turning while the call's setup keeps the page busy */
 }
+/* they muted: darker, with a red mic over them */
+.call-muted {
+  position: absolute; inset: 0; border-radius: 27px; display: grid; place-items: center; pointer-events: none;
+  background: rgba(8, 8, 12, 0.6); color: #ff5a5f; opacity: 0; transition: opacity 220ms var(--ease-out);
+}
+.call-muted .ri { width: 38px; height: 38px; transform: scale(0.7); transition: transform 260ms var(--ease-out); }
+.call-muted.on { opacity: 1; }
+.call-muted.on .ri { transform: none; }
 /* you join beside them once they've arrived */
-.call-face.me { animation: call-me-in 460ms var(--ease-out) 380ms both; }
+.call-face.me { animation: call-me-in 460ms var(--ease-out) 380ms both; overflow: visible; } /* (layout.css clips .me) */
 .call-status {
   margin: 4px 0 0; font-size: 15px; font-weight: 600; color: #fff;
   text-shadow: 0 1px 10px rgb(0 0 0 / calc(0.5 * var(--shade)));
