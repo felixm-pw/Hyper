@@ -89,7 +89,7 @@ onTalking(setSpeakers);
 /** Stops following each remote track's loudness. */
 const unfollow = new Map<RemoteTrack, () => void>();
 
-/** Ringing out for this long without an answer gives up. */
+/** Ringing out for this long without an answer gives up, without a word. */
 const NO_ANSWER_MS = 45_000;
 
 let report: (message: string) => void = (m) => console.error(m);
@@ -615,10 +615,7 @@ async function connect(roomId: string, ring: boolean) {
     if (room.remoteParticipants.size > 0 || call()?.voice) connected();
     else if (ring) {
       noAnswer = window.setTimeout(() => {
-        if (call()?.stage === "calling") {
-          report("No answer.");
-          hangUp();
-        }
+        if (call()?.stage === "calling") hangUp();
       }, NO_ANSWER_MS);
     }
   } catch (e) {
