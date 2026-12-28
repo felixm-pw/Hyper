@@ -159,7 +159,8 @@ export const calls = {
     };
     joining = session;
     try {
-      session.join({ userId, deviceId, memberId: crypto.randomUUID() }, [focus], {
+      // Our ID has to be the one the call list has us under: the others drop keys from any other.
+      session.join({ userId, deviceId, memberId: identity }, [focus], {
         manageMediaKeys: true,
         notificationType: ring ? "ring" : undefined,
         callIntent: "m.audio",
