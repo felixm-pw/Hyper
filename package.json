@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test:platform": "node --test tests/integration/platform.test.mjs tests/integration/listen.test.mjs tests/integration/games.test.mjs tests/integration/markdown.test.mjs",
+    "test:platform": "node --test tests/integration/platform.test.mjs tests/integration/listen.test.mjs tests/integration/games.test.mjs tests/integration/markdown.test.mjs tests/integration/shareSpeed.test.mjs",
     "tauri": "tauri",
     "dev:web": "vite --mode web",
     "build:web": "tsc --noEmit && vite build --mode web && node scripts/web-assets.mjs",

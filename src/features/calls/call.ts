@@ -27,6 +27,7 @@ import type { CallMembers, Channel, Server } from "@/types";
 import { callVolume, onCallVolume, openMic, outputContext, type Mic } from "@/features/calls/audio";
 import { userVolume } from "@/features/calls/userVolumes";
 import { fitScreen } from "@/features/calls/screenFit";
+import { startFast } from "@/features/calls/shareSpeed";
 import { recordCall } from "@/features/calls/callReport";
 import { startRinging, stopRinging } from "@/features/calls/ringer";
 import { followNode, followTrack, onTalking, stopAll as stopFollowing } from "@/features/calls/speech";
@@ -401,6 +402,7 @@ async function publishScreen() {
   const q = SHARE_QUALITY[shareQuality];
   const track = new LocalVideoTrack(stream.getVideoTracks()[0], undefined, true);
   publishedScreen = track;
+  startFast(q.bitrate);
   await room.localParticipant.publishTrack(track, {
     source: Track.Source.ScreenShare,
     name: "screen",
@@ -455,6 +457,7 @@ export async function stopScreenShare() {
   if (!stream) return;
   const track = publishedScreen;
   publishedScreen = null;
+  startFast(0);
   stopFitting?.();
   stopFitting = null;
   setMyScreen(null);
@@ -650,6 +653,7 @@ async function teardown() {
   stopStream(myCamera());
   setMyCamera(null);
   publishedScreen = null;
+  startFast(0);
   stopFitting?.();
   stopFitting = null;
   stopStream(myScreen());
