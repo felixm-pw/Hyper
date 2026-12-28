@@ -1,10 +1,11 @@
-import { messageHtml as renderMessageHtml } from "@/utils/emoji";
+import { preview, render, type Part } from "@/utils/markdown";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { duration, EASE, play } from "@/motion";
 import type { Emoji, Item, Reaction, Room } from "@/types";
 import { accentFromId, cachedGlow, glowFromImage } from "@/styles/accent";
 import EmbedCards, { createEmbeds } from "@/features/chat/messages/embeds/Embeds";
-import { stripLinks, stripLinksHtml } from "@/features/chat/messages/embeds/strip";
+import { stripLinksHtml } from "@/features/chat/messages/embeds/strip";
+import CodeBlock from "@/features/chat/messages/CodeBlock";
 import { chatStyle, embedsPref } from "@/features/settings/prefs";
 import { openLightbox } from "@/features/media/Lightbox";
 import { downloadMedia, mediaMenuItems, openMedia } from "@/features/media/mediaActions";
@@ -14,6 +15,7 @@ import { closeContextMenu, openContextMenu, type MenuItem } from "@/components/o
 import { quickReactions, usedReaction, type ReactionChoice } from "@/features/chat/messages/reactions";
 import EmojiPicker, { ReactionIcon } from "@/features/emoji/EmojiPicker";
 import Icon from "@/components/icons/Icon";
+import { pasteCode, typingCode } from "@/features/chat/composer/codeInput";
 import GameCard from "@/features/games/GameCard";
 import { readGame } from "@/features/games/games";
 
@@ -91,6 +93,22 @@ export function emojiOnlyCount(it: Item, html = it.html): number {
   }
   return count <= JUMBO_MAX ? count : 0;
 }
+
+/** What we take from a message's HTML: which emoji it uses, and whether it's formatted. */
+function readHtml(html: string | null | undefined): { emoji: Map<string, string> | null; rich: boolean } {
+  if (!html) return { emoji: null, rich: false };
+  const doc = parser.parseFromString(html, "text/html");
+  const emoji = new Map<string, string>();
+  for (const img of doc.querySelectorAll<HTMLImageElement>("img[data-mx-emoticon]")) {
+    // Clients vary between :name: and name, and may leave alt empty.
+    for (const label of [img.getAttribute("alt"), img.getAttribute("title")]) {
+      const code = /^:?([\w.+-]+):?$/.exec(label ?? "")?.[1];
+      if (code) emoji.set(code, img.getAttribute("src") ?? "");
+    }
+  }
+  return { emoji: emoji.size ? emoji : null, rich: !!doc.querySelector(RICH) };
+}
+const RICH = "strong, b, em, i, del, s, u, code, pre, blockquote, ul, ol, h1, h2, h3, h4, h5, h6, table, details, hr, [data-mx-spoiler]";
 
 /** The pencil after an edited message. Big emoji-only messages go without it. */
 const EditedTag = () => (
@@ -178,14 +196,24 @@ export default function Message(props: {
     // ("> <@them:server> hi", then a blank line): the quote shows above instead.
     return it.replyTo ? it.body.replace(/^(> .*\n)+\n?/, "") : it.body;
   };
-  // Legacy messages can contain only the literal shortcode. Use the same
-  // live pack as the picker, without replacing a sender's formatted emoji.
-  const messageHtml = createMemo(() => {
-    const it = props.item;
-    if (it.html || !TEXT_KINDS.has(it.kind) || !it.body.includes(":")) return it.html;
+  // Everything is drawn from the plain text, markdown included (utils/markdown.ts).
+  // Of the sender's own HTML only the custom emoji's pictures are used. Legacy
+  // messages can contain only the literal shortcode: those come from the same
+  // live pack as the picker.
+  const words = () => props.item.caption ?? (TEXT_KINDS.has(props.item.kind) ? plainBody() : null);
+  const sent = createMemo(() => readHtml(props.item.html));
+  const draw = (hide: string[]) => {
     const emojis = props.emojis;
-    return renderMessageHtml(plainBody(), code => emojis?.find(e => e.shortcode === code)?.url);
-  });
+    const theirs = sent().emoji;
+    return render(words() ?? "", {
+      hide,
+      emoji: (code) => (theirs ? theirs.get(code) : emojis?.find((e) => e.shortcode === code)?.url),
+    });
+  };
+  const whole = createMemo(() => draw([]));
+  /** Formatted by an app that doesn't put markdown in the plain text: as they made it (cleaned by the platform). */
+  const theirHtml = () => (sent().rich && !whole().rich ? props.item.html! : null);
+  const messageHtml = () => theirHtml() ?? whole().parts.map((p) => ("code" in p ? "<pre></pre>" : p.html)).join("");
   const game = createMemo(() => props.item.kind === "text" ? readGame(props.item.game) : undefined, undefined, { equals: (a, b) => a?.id === b?.id });
   // Emoji on their own: shown big, no bubble. Fewer emoji, bigger.
   const jumbo = createMemo(() => emojiOnlyCount(props.item, messageHtml()));
@@ -194,19 +222,27 @@ export default function Message(props: {
   // Enhanced embeds: a card per supported link. A link with a card is taken
   // out of the text; if nothing else is left, there's no bubble, just the card.
   const { embeds, hiddenLinks } = createEmbeds(() =>
-    embedsPref() && TEXT_KINDS.has(props.item.kind) && props.item.body.includes("http") ? props.item.body : "",
+    embedsPref() && TEXT_KINDS.has(props.item.kind) ? (theirHtml() ? plainBody() : whole().links.join("\n")) : "",
   );
-  const shown = createMemo(() => {
+  // The same parts stay the same objects, so a code block you're in isn't made anew.
+  const shown = createMemo<Part[]>((last) => {
     const links = hiddenLinks();
-    const body = plainBody();
-    const html = messageHtml();
-    if (!links.length) return { body, html };
-    return {
-      body: stripLinks(body, links),
-      html: html ? stripLinksHtml(html, links) : null,
-    };
-  });
-  const onlyLinks = () => hiddenLinks().length > 0 && (messageHtml() ? !shown().html : !shown().body);
+    const html = theirHtml();
+    const parts: Part[] = html ? [{ html: links.length ? stripLinksHtml(html, links) : html }] : links.length ? draw(links).parts : whole().parts;
+    return parts.filter((p) => "code" in p || p.html).map((p, i) => (JSON.stringify(last[i]) === JSON.stringify(p) ? last[i] : p));
+  }, []);
+  const onlyLinks = () => hiddenLinks().length > 0 && !shown().length;
+  /** Starts with a title or a divider: goes under the name, so the lines below it line up. */
+  const titled = () => {
+    const first = words() !== null && !game() ? shown()[0] : undefined;
+    return !!first && "html" in first && /^\s*<h[1-6r]\b/i.test(first.html);
+  };
+  const hasCode = createMemo(() => words() !== null && !game() && shown().some((p) => "code" in p));
+  const Text = () => (
+    <For each={shown()}>
+      {(p) => ("code" in p ? <CodeBlock code={p.code} lang={p.lang} /> : <span class="md" innerHTML={p.html} />)}
+    </For>
+  );
 
   // Right-click: quick reactions along the top (like Discord), then Add
   // Reaction, Reply, copy, open, edit, delete.
@@ -282,7 +318,8 @@ export default function Message(props: {
         followed: !!props.followed,
         jumbo: jumbo() > 0,
         game: !!game(),
-        "own-line": !!game() || OWN_LINE.has(props.item.kind),
+        "own-line": !!game() || hasCode() || titled() || OWN_LINE.has(props.item.kind),
+        "has-code": hasCode(),
         editing: !!props.editing,
         compact: compact(),
       }}
@@ -326,7 +363,7 @@ export default function Message(props: {
             <Icon name="reply" />
             <Show when={r().sender} fallback={<span class="reply-quote-text muted">Loading the original message…</span>}>
               <strong>{r().senderName ?? r().sender}</strong>
-              <span class="reply-quote-text">{r().body}</span>
+              <span class="reply-quote-text">{preview(r().body ?? "")}</span>
             </Show>
           </button>
         )}
@@ -361,12 +398,15 @@ export default function Message(props: {
               return <VideoTile src={it.mediaUrl ?? ""} alt={it.body} />;
             case "file":
               return <FileCard item={it} onError={props.onError} />;
+            case "deleted":
+            case "other":
+              return <span class="text">{it.body}</span>;
             default:
               if (game()) return <GameCard game={game()!} sender={it.sender} name={it.senderName ?? it.sender} own={it.own} animate={props.animate} />;
               // Only platform-sanitised or locally generated markup reaches this span.
               return (
                 <>
-                  {shown().html ? <span innerHTML={shown().html!} /> : <span class="text">{shown().body}</span>}
+                  <Text />
                   <Show when={it.edited && !jumbo()}>
                     <EditedTag />
                   </Show>
@@ -377,12 +417,12 @@ export default function Message(props: {
       </div>
       </Show>
       <Show when={props.editing && captioned()}>
-        <EditBox body={props.item.caption!} onDone={(text) => props.onEditDone?.(props.item, text)} />
+        <EditBox caption body={props.item.caption!} onDone={(text) => props.onEditDone?.(props.item, text)} />
       </Show>
       <Show when={props.item.caption && !props.editing}>
         {/* text sent with the picture: right under it, in its own bubble */}
         <div class="body caption">
-          {props.item.html ? <span innerHTML={props.item.html} /> : <span class="text">{props.item.caption}</span>}
+          <Text />
           <Show when={props.item.edited}>
             <EditedTag />
           </Show>
@@ -440,17 +480,31 @@ export default function Message(props: {
  * A message being edited, in its bubble: grows with the text, Enter saves,
  * Shift+Enter adds a line, Esc cancels.
  */
-function EditBox(props: { body: string; onDone: (text: string | null) => void }) {
+function EditBox(props: { body: string; caption?: boolean; onDone: (text: string | null) => void }) {
   let box!: HTMLTextAreaElement;
+  let mirror!: HTMLDivElement;
+  const [empty, setEmpty] = createSignal(false);
   let done = false;
   const finish = (text: string | null) => {
     if (done) return;
     done = true;
     props.onDone(text);
   };
-  const fit = () => {
-    box.style.height = "auto";
-    box.style.height = `${box.scrollHeight}px`;
+  // The same text sits invisibly behind the box and gives it its height, so
+  // it never shrinks and grows back while you type (which moves the chat).
+  const fit = () => { mirror.textContent = `${box.value}\u200b`; };
+  /** Scrolls only if the line you're typing on is out of sight, and only that far. */
+  const keepCaret = () => {
+    const view = box.closest(".timeline")?.getBoundingClientRect();
+    if (!view) return;
+    const at = document.createRange();
+    const text = mirror.firstChild!;
+    at.setStart(text, box.selectionEnd);
+    at.setEnd(text, box.selectionEnd + 1);
+    const line = [...at.getClientRects()].at(-1);
+    if (!line) return;
+    const by = Math.max(0, line.bottom + 10 - view.bottom) || Math.min(0, line.top - 10 - view.top);
+    if (by) box.closest(".timeline")!.scrollTop += by;
   };
   onMount(() => {
     box.value = props.body;
@@ -461,14 +515,17 @@ function EditBox(props: { body: string; onDone: (text: string | null) => void })
   });
   return (
     <div class="edit-box">
+      <div class="edit-grow">
+      <div class="edit-mirror" ref={mirror} aria-hidden="true" />
       <textarea
         ref={box}
         rows={1}
         spellcheck
-        onInput={fit}
+        onInput={() => { fit(); keepCaret(); setEmpty(!box.value.trim()); }}
+        onPaste={(e) => pasteCode(e, box)}
         onKeyDown={(e) => {
           if (e.isComposing) return;
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (e.key === "Enter" && !e.shiftKey && !typingCode(box)) {
             e.preventDefault();
             finish(box.value);
           } else if (e.key === "Escape") {
@@ -477,9 +534,10 @@ function EditBox(props: { body: string; onDone: (text: string | null) => void })
           }
         }}
       />
+      </div>
       <div class="edit-hint">
         Esc to <button class="link" onMouseDown={(e) => e.preventDefault()} onClick={() => finish(null)}>cancel</button>
-        {" · "}Enter to <button class="link" onMouseDown={(e) => e.preventDefault()} onClick={() => finish(box.value)}>save</button>
+        {" · "}Enter to <button class="link" onMouseDown={(e) => e.preventDefault()} onClick={() => finish(box.value)}>{empty() && !props.caption ? "delete" : "save"}</button>
       </div>
     </div>
   );

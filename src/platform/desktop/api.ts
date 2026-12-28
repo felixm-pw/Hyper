@@ -7,6 +7,12 @@ import type {
   SevenTvPreview, SyncState, TimelinePatch, UserPreview, VerificationEvent,
 } from "@/types";
 import type { ClientApi, EmojiPackApi } from "../contracts";
+import { matrixHtml } from "@/utils/markdown";
+
+/** Your custom emoji, for the formatted copy of what you send. */
+let emojiCodes = new Map<string, string>();
+/** Null: nothing's formatted, so the Rust side makes it (from the emoji alone). */
+const html = (text: string, copies = 1) => matrixHtml(text, (code) => emojiCodes.get(code), copies) ?? null;
 
 export const api = {
   restoreSession: () => invoke<Session | null>("restore_session"),
@@ -79,13 +85,13 @@ export const api = {
   loadDraft: (userId: string, roomId: string) => invoke<string>("load_draft", { userId, roomId }),
   saveDraft: (userId: string, roomId: string, text: string) => invoke<void>("save_draft", { userId, roomId, text }),
   loadOlder: (roomId: string) => invoke<boolean>("load_older", { roomId }),
-  sendText: (roomId: string, text: string) => invoke<void>("send_text", { roomId, text }),
+  sendText: (roomId: string, text: string) => invoke<void>("send_text", { roomId, text, html: html(text) }),
   sendGame: (roomId: string, body: string, game: object, replyTo?: string) =>
     invoke<void>("send_game", { roomId, body, game, replyTo: replyTo ?? null }),
   /** "default" drops your own rule for the chat. */
   setNotifyMode: (roomId: string, mode: NotifyMode | "default") => invoke<void>("set_notify_mode", { roomId, mode }),
   /** Reply to a message (its Item.target). */
-  sendReply: (roomId: string, target: string, text: string) => invoke<void>("send_reply", { roomId, target, text }),
+  sendReply: (roomId: string, target: string, text: string) => invoke<void>("send_reply", { roomId, target, text, html: html(text) }),
   /** Add your reaction, or take it away if it's there. A custom emoji: key is
    *  its mxc:// URI and shortcode its name. */
   toggleReaction: (roomId: string, target: string, key: string, shortcode?: string) =>
@@ -96,7 +102,7 @@ export const api = {
   deleteMessage: (roomId: string, target: string) => invoke<void>("delete_message", { roomId, target }),
   /** Replaces the text of one of your messages (`caption`: a picture's caption). */
   editMessage: (roomId: string, target: string, text: string, caption = false) =>
-    invoke<void>("edit_message", { roomId, target, text, caption }),
+    invoke<void>("edit_message", { roomId, target, text, html: html(text, 2), caption }),
   /** You have seen the newest message: move your read receipt there. */
   markRead: (roomId: string, isPublic: boolean) => invoke<void>("mark_read", { roomId, public: isPublic }),
   /** Send a file. `caption`: text sent with it, in the same message (shown
@@ -153,7 +159,11 @@ export const api = {
     return `${convertFileSrc("p", "media")}/${match[1]}/${match[2]}`;
   },
   sendSticker: (roomId: string, content: StickerMessage) => invoke<void>("send_sticker", { roomId, content }),
-  listEmojis: () => invoke<Emoji[]>("list_emojis"),
+  listEmojis: async () => {
+    const list = await invoke<Emoji[]>("list_emojis");
+    emojiCodes = new Map(list.map((e) => [e.shortcode, e.mxc]));
+    return list;
+  },
 
   /** Set up key backup and a Security Key (returns the key, to show once).
    *  Fails with "APPROVE <url>" (approve on the account page, then call again)

@@ -1,6 +1,6 @@
 const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
 // Punctuation that usually ends the sentence rather than the link.
-const TRAILING = /[)\].,!?;:'"»”’]+$/;
+const TRAILING = /[)\].,!?;:'"»”’*~]+$/;
 
 export function* messageLinks(text: string) {
   for (const match of text.matchAll(URL_RE)) {

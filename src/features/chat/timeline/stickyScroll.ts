@@ -31,9 +31,15 @@ export function createStickyScroll() {
   // away without moving the view, and must not let go of the bottom.
   let lastTop = 0;
 
+  // Typing in a message's edit box: nothing moves by itself (the box keeps the
+  // line you're on in sight). Pinned again once you're out of it.
+  let edited: EventTarget | null = null;
+  const onInput = (e: Event) => { if ((e.target as HTMLElement).closest(".edit-box")) edited = e.target; };
+  const editing = () => !!edited && document.activeElement === edited;
+
   const mark = () => scroller?.classList.toggle("at-bottom", stuck);
   const pin = () => {
-    if (stuck && scroller) {
+    if (stuck && scroller && !editing()) {
       scroller.scrollTop = scroller.scrollHeight;
       lastTop = scroller.scrollTop;
     }
@@ -81,12 +87,14 @@ export function createStickyScroll() {
       observer.observe(el);
       el.addEventListener("pointermove", onPointerMove);
       el.addEventListener("pointerleave", onPointerLeave);
+      el.addEventListener("input", onInput, true); // before the box itself grows
       mark();
       onCleanup(() => {
         if (scroller === el) scroller = undefined;
         observer.unobserve(el);
         el.removeEventListener("pointermove", onPointerMove);
         el.removeEventListener("pointerleave", onPointerLeave);
+        el.removeEventListener("input", onInput, true);
       });
     },
     /** ref for the element wrapping all messages (.timeline-content) */
@@ -100,6 +108,11 @@ export function createStickyScroll() {
       const top = scroller.scrollTop;
       const movedUp = top < lastTop - 1;
       lastTop = top;
+      if (edited && !(edited as Node).isConnected) {
+        // The edit box just closed: that move was the chat getting shorter, not you.
+        edited = null;
+        if (stuck) return pin();
+      }
       if (scroller.scrollHeight - top - scroller.clientHeight < SLACK) stuck = true;
       else if (movedUp) stuck = false;
       else if (stuck) return pin(); // the content grew under us: follow it down

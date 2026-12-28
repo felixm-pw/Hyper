@@ -23,6 +23,7 @@
 @import "../components/overlays/contextMenu.css";
 @import "../features/calls/voiceNotes.css";
 @import "../features/chat/messages/messages.css";
+@import "../features/chat/messages/markdown.css";
 @import "../features/spaces/servers.css";
 @import "../features/chat/messages/reactions.css";
 @import "../features/chat/composer/autocomplete.css";

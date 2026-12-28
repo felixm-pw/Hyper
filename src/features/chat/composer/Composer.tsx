@@ -6,6 +6,8 @@ import type { Emoji, Item, PackImage } from "@/types";
 import { gameText, runCommand } from "@/features/games/games";
 
 import FxTextarea, { type FxHandle } from "@/components/controls/FxTextarea";
+import { pasteCode, typingCode } from "@/features/chat/composer/codeInput";
+import { preview } from "@/utils/markdown";
 import Icon from "@/components/icons/Icon";
 import ComposerPicker from "@/features/stickers/ComposerPicker";
 import { createEmojiAutocomplete } from "@/features/chat/composer/EmojiAutocomplete";
@@ -93,7 +95,7 @@ export default function Composer(props: {
   function onValue(value: string) {
     const prev = text();
     setText(value);
-    suggest.onTyped(prev, value);
+    if (!typingCode(input)) suggest.onTyped(prev, value); // no emoji in code
     setTyping(!!value.trim());
   }
 
@@ -106,9 +108,13 @@ export default function Composer(props: {
   loadUploadLimit();
   let root!: HTMLDivElement;
 
+  let plainPaste = false; // Ctrl+Shift+V: as it is
   function onPaste(e: ClipboardEvent) {
     const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
-    if (!images.length) return; // plain text pastes as usual
+    if (!images.length) {
+      if (!plainPaste) pasteCode(e, input); // code gets its ```, other text pastes as usual
+      return;
+    }
     e.preventDefault();
     // Screenshots arrive as "image.png"; give them a name worth keeping.
     const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
@@ -120,6 +126,24 @@ export default function Composer(props: {
       ),
     );
   }
+
+  // Up right after sending means the message just sent, which may take a
+  // moment to appear: `before` is what was newest until then.
+  let sent: { before?: string; at: number } | null = null;
+  const [editSent, setEditSent] = createSignal(false);
+  const newestIfSent = () => {
+    const last = props.lastEditable();
+    return !sent || last?.id !== sent.before || performance.now() - sent.at > 3000 ? last : null;
+  };
+  createEffect(() => {
+    if (!editSent()) return;
+    if (text()) return void setEditSent(false); // typing something new instead
+    const last = newestIfSent();
+    if (!last) return;
+    setEditSent(false);
+    props.onEdit(last);
+  });
+  createEffect(on(() => props.roomId, () => { sent = null; setEditSent(false); }));
 
   let badCommand = false; // its help is showing
   async function send() {
@@ -155,12 +179,15 @@ export default function Composer(props: {
       }
     }
     if (!body || sending.length) return;
+    sent = command ? null : { before: props.lastEditable()?.id, at: performance.now() };
     try {
       if (command) await api.sendGame(roomId, gameText(command.game), command.game, replyTo?.target);
       else if (replyTo) await api.sendReply(roomId, replyTo.target!, body);
       else await api.sendText(roomId, body);
     } catch (e) {
       props.onError(errorText(e));
+      sent = null;
+      setEditSent(false);
       restore(roomId, body);
     }
   }
@@ -326,16 +353,19 @@ export default function Composer(props: {
           onValue={onValue}
           onPaste={onPaste}
           onKeyDown={(e) => {
+            plainPaste = e.shiftKey;
             if (suggest.onKeyDown(e)) return;
             if (e.key === "Enter" && !e.shiftKey) {
+              if (typingCode(input)) return; // a new line in the ``` block
               e.preventDefault();
               send();
             } else if (e.key === "Escape" && props.replyTo) {
               e.preventDefault(); // just stop replying, don't leave the chat
               props.onCancelReply?.();
             } else if (e.key === "ArrowUp" && !text() && !e.shiftKey && !e.isComposing) {
-              const last = props.lastEditable();
-              if (last) {
+              const last = newestIfSent();
+              if (last === null) setEditSent(true); // as soon as it's there
+              else if (last) {
                 e.preventDefault();
                 props.onEdit(last);
               }
@@ -385,7 +415,7 @@ function replySnippet(it: Item): string {
     case "audio": return "Voice note";
     case "sticker": return "Sticker";
     case "file": return it.body;
-    default: return it.body.split("\n").find((l) => l.trim() && !l.startsWith(">")) ?? "";
+    default: return preview(it.body);
   }
 }
 

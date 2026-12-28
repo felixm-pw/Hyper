@@ -253,12 +253,13 @@ pub(crate) async fn edit_message(
     room_id: String,
     target: String,
     text: String,
+    html: Option<String>,
     caption: Option<bool>,
 ) -> CmdResult<()> {
     use matrix_sdk::{room::edit::EditedContent, ruma::events::room::message::MessageType};
     let id = parse_target(&target)?;
     let timeline = open_timeline(&state, &room_id).await?;
-    let content = text_content(&state, text);
+    let content = text_content(&state, text, html);
     // A picture/video/file: only its caption (the text under it) changes.
     let edited = if caption == Some(true) {
         let MessageType::Text(t) = content.msgtype else {
@@ -308,13 +309,14 @@ pub(crate) async fn send_reply(
     room_id: String,
     target: String,
     text: String,
+    html: Option<String>,
 ) -> CmdResult<()> {
     use matrix_sdk_ui::timeline::TimelineEventItemId;
     let TimelineEventItemId::EventId(event_id) = parse_target(&target)? else {
         return Err("That message hasn't been sent yet".into());
     };
     let timeline = open_timeline(&state, &room_id).await?;
-    let content = text_content(&state, text);
+    let content = text_content(&state, text, html);
     timeline
         .send_reply(content.into(), event_id)
         .await
@@ -337,12 +339,13 @@ fn parse_target(target: &str) -> CmdResult<matrix_sdk_ui::timeline::TimelineEven
     }
 }
 
-/// A text message, with custom emoji rendered into its HTML.
-fn text_content(state: &AppState, text: String) -> RoomMessageEventContent {
-    let html = {
+/// A text message. `html`: its formatted copy if it has markdown (made by
+/// utils/markdown.ts); without one, custom emoji still go into the HTML.
+fn text_content(state: &AppState, text: String, html: Option<String>) -> RoomMessageEventContent {
+    let html = html.or_else(|| {
         let emojis = state.emojis.lock().unwrap();
         emoji::render_html(&text, &emojis)
-    };
+    });
     match html {
         Some(html) => RoomMessageEventContent::text_html(text, html),
         None => RoomMessageEventContent::text_plain(text),
@@ -407,9 +410,10 @@ pub(crate) async fn send_text(
     state: State<'_, AppState>,
     room_id: String,
     text: String,
+    html: Option<String>,
 ) -> CmdResult<()> {
     let timeline = open_timeline(&state, &room_id).await?;
-    let content = text_content(&state, text);
+    let content = text_content(&state, text, html);
     timeline.send(content.into()).await.map_err(err)?;
     Ok(())
 }
@@ -485,7 +489,7 @@ pub(crate) async fn send_attachment(
     let mut config = matrix_sdk_ui::timeline::AttachmentConfig::default();
     if let Some(text) = caption {
         use matrix_sdk::ruma::events::room::message::MessageType;
-        if let MessageType::Text(t) = text_content(&state, text).msgtype {
+        if let MessageType::Text(t) = text_content(&state, text, None).msgtype {
             config.caption = Some(t);
         }
     }

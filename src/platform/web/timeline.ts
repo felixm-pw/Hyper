@@ -1,5 +1,5 @@
-import { emojiHtml, textContent } from "./emoji";
-import { EventType, MsgType, ReceiptType, RelationType, type MatrixEvent, type Room } from "matrix-js-sdk";
+import { editContent, emojiHtml, textContent } from "./emoji";
+import { EventStatus, EventType, MsgType, ReceiptType, RelationType, RoomEvent, type MatrixEvent, type Room } from "matrix-js-sdk";
 import type { Item, Reaction, TimelinePatch } from "@/types";
 import { GAME_FIELD } from "@/features/games/games";
 import type { ClientApi } from "../contracts";
@@ -12,6 +12,34 @@ export function room(id: string) {
 }
 const text = (s: unknown) => (typeof s === "string" ? s : "");
 const messages = (r: Room) => r.getLiveTimeline().getEvents();
+// A message you send has a made-up id ("~…") until the server gives it one.
+// On screen it keeps the first, so the row (and an edit you're typing in it)
+// isn't replaced when that happens.
+const shownIds = new WeakMap<MatrixEvent, string>();
+const echoes = new Map<string, MatrixEvent>();
+function shownId(e: MatrixEvent, id: string) {
+  const known = shownIds.get(e);
+  if (known) return known;
+  shownIds.set(e, id);
+  if (id.startsWith("~")) echoes.set(id, e);
+  return id;
+}
+const failed = (e: MatrixEvent) => e.status === EventStatus.NOT_SENT || e.status === EventStatus.CANCELLED;
+/** The server's id for a message, once it has one. */
+function serverId(r: Room, target: string): Promise<string> {
+  const e = echoes.get(target);
+  if (!target.startsWith("~") || !e) return Promise.resolve(target);
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      const id = e.getId()!;
+      if (id.startsWith("~") && !failed(e)) return false;
+      r.off(RoomEvent.LocalEchoUpdated, check);
+      id.startsWith("~") ? reject(Error("That message couldn't be sent.")) : resolve(id);
+      return true;
+    };
+    if (!check()) r.on(RoomEvent.LocalEchoUpdated, check);
+  });
+}
 function rows(r: Room) {
   const me = client().getUserId();
   const list: Item[] = [];
@@ -40,14 +68,16 @@ function rows(r: Room) {
           : ((["image", "file", "audio", "video", "emote", "notice"] as const).find((k) => k === type) ??
             "text");
     const own = sender === me;
-    const valid = !e.status && kind !== "deleted" && kind !== "utd";
+    const readable = kind !== "deleted" && kind !== "utd";
+    const valid = !e.status && readable;
+    const changeable = own && readable && !failed(e); // also while it's still being sent
     const reply = deleted ? undefined : e.replyEventId;
     const parent = reply ? byId.get(reply) : undefined;
     const body = text(b.body);
     const file = text(b.filename);
     const game = kind === "text" ? b[GAME_FIELD] : undefined;
     const item: Item = {
-      id,
+      id: shownId(e, id),
       target: id,
       sender,
       own,
@@ -62,8 +92,8 @@ function rows(r: Room) {
         .map((x) => x.userId),
       senderName: e.sender?.name,
       game,
-      editable: valid && own && !game && ["text", "emote"].includes(kind),
-      deletable: own && valid,
+      editable: changeable && !game && ["text", "emote"].includes(kind),
+      deletable: changeable,
       replyable: valid,
       width: Number(b.info?.w) || undefined,
       height: Number(b.info?.h) || undefined,
@@ -139,7 +169,7 @@ export function refresh(id?: string) {
     items = rows(r);
   const oldItems = new Map(target.previous.map((v) => [v.id, v]));
   for (const [index, item] of items.entries()) {
-    const event = r.findEventById(item.id)!;
+    const event = r.findEventById(item.target!)!;
     if (!event) continue;
     const b = event.getContent();
     const old = oldItems.get(item.id);
@@ -214,10 +244,10 @@ export const timeline: Pick<
     });
   },
   async editMessage(id, target, body) {
+    const event_id = await serverId(room(id), target);
     await client().sendMessage(id, {
-      ...textContent("* " + body),
-      "m.new_content": textContent(body),
-      "m.relates_to": { rel_type: RelationType.Replace, event_id: target },
+      ...editContent(body),
+      "m.relates_to": { rel_type: RelationType.Replace, event_id },
     });
   },
   async toggleReaction(id, target, key) {
@@ -244,6 +274,6 @@ export const timeline: Pick<
     await client().sendTyping(id, on, 30000);
   },
   async deleteMessage(id, target) {
-    await client().redactEvent(id, target);
+    await client().redactEvent(id, await serverId(room(id), target));
   },
 };

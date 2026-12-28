@@ -137,9 +137,14 @@ export default function Conversation(props: ConversationProps) {
                   onEditDone={(it, text) => {
                     setEditing(null);
                     focusComposer?.();
-                    const body = text?.trim();
-                    const old = it.caption ?? it.body;
-                    if (!body || body === old.trim() || !it.target) return;
+                    if (text === null || !it.target) return;
+                    const body = text.trim();
+                    if (!body) {
+                      // Nothing left of it: that's deleting it. A picture stays, with its caption.
+                      if (it.caption == null) api.deleteMessage(props.room.id, it.target).catch((e) => setError(errorText(e)));
+                      return;
+                    }
+                    if (body === (it.caption ?? it.body).trim()) return;
                     api.editMessage(props.room.id, it.target, body, it.caption != null).catch((e) => setError(errorText(e)));
                   }}
                 />

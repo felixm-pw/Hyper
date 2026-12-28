@@ -1,4 +1,5 @@
-import { escapeEmojiText, messageHtml, substituteEmoji } from "@/utils/emoji";
+import { escapeEmojiText, messageHtml } from "@/utils/emoji";
+import { matrixHtml } from "@/utils/markdown";
 import { Parser } from "htmlparser2";
 import { MatrixError, Method, MsgType } from "matrix-js-sdk";
 import { customPack } from "@/features/emoji/packNames";
@@ -166,11 +167,21 @@ export async function listEmojis() {
 // A plain fallback keeps messages readable in clients without image support.
 const format = "org.matrix.custom.html";
 const packs = new WeakMap<ReturnType<typeof client>, Map<string, string>>();
-export function textContent(body: string) {
+export function textContent(body: string, copies = 1) {
   const codes = packs.get(client());
-  const html = codes && body.includes(":") ? substituteEmoji(body, (code) => codes.get(code)) : undefined;
+  const html = matrixHtml(body, (code) => codes?.get(code), copies);
   const plain = { msgtype: MsgType.Text as const, body };
   return html ? ({ ...plain, format, formatted_body: html } as const) : plain;
+}
+/** An edit: the new text, and a "* new text" copy for apps that don't know edits. */
+export function editContent(body: string) {
+  const fresh = textContent(body, 2);
+  return {
+    ...fresh,
+    body: "* " + body,
+    ...("formatted_body" in fresh ? { formatted_body: "* " + fresh.formatted_body } : {}),
+    "m.new_content": fresh,
+  };
 }
 
 // Only read MXC references from the sender's HTML. Never give that markup
