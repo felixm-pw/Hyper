@@ -26,6 +26,7 @@ import { errorText } from "@/utils/errorText";
 import type { CallMembers, Channel, Server } from "@/types";
 import { callVolume, onCallVolume, openMic, outputContext, type Mic } from "@/features/calls/audio";
 import { userVolume } from "@/features/calls/userVolumes";
+import { fitScreen } from "@/features/calls/screenFit";
 import { startRinging, stopRinging } from "@/features/calls/ringer";
 import { followNode, followTrack, onTalking, stopAll as stopFollowing } from "@/features/calls/speech";
 import { CAMERA, clearFeeds, fakeCamera, fakeScreen, openCamera, screenFeeds, setFeed, setScreen, stopStream, videoFeeds } from "@/features/calls/video";
@@ -368,9 +369,9 @@ const VIDEO_CODEC = "h264" as const;
 
 export type ShareQuality = "text" | "smooth" | "gaming" | "source";
 /**
- * What sharing your screen sends. Text keeps every pixel sharp and drops
- * frames when it must; the others keep the frame rate and soften instead
- * (the browser's content hint). End-to-end encrypted, like the rest of the call.
+ * What sharing your screen sends. On a slow connection all of them drop frames
+ * before size: Text always keeps every pixel, the others go down to 720p at
+ * most (screenFit.ts). End-to-end encrypted, like the rest of the call.
  */
 export const SHARE_QUALITY: Record<
   ShareQuality,
@@ -390,6 +391,7 @@ export const ownScreen = myScreen;
 /** Starting or stopping a screen share. */
 export const screenSwitching = screenBusy;
 let publishedScreen: LocalVideoTrack | null = null;
+let stopFitting: (() => void) | null = null;
 
 async function publishScreen() {
   const stream = myScreen();
@@ -406,8 +408,9 @@ async function publishScreen() {
     // videoEncoding: without it every share went out at its 1080p default,
     // 15 fps and 2.5 Mbps, whatever quality was picked.
     screenShareEncoding: { maxBitrate: q.bitrate, maxFramerate: q.fps, priority: "high" },
-    degradationPreference: q.content === "detail" ? "maintain-resolution" : "maintain-framerate",
+    degradationPreference: "maintain-resolution",
   });
+  if (publishedScreen === track && track.sender && q.content === "motion") stopFitting = fitScreen(track.sender);
 }
 
 /** Share your screen (or a window) at `quality`. The system's own picker
@@ -450,6 +453,8 @@ export async function stopScreenShare() {
   if (!stream) return;
   const track = publishedScreen;
   publishedScreen = null;
+  stopFitting?.();
+  stopFitting = null;
   setMyScreen(null);
   if (track && room) await room.localParticipant.unpublishTrack(track, false).catch(() => {});
   stopStream(stream);
@@ -642,6 +647,8 @@ async function teardown() {
   stopStream(myCamera());
   setMyCamera(null);
   publishedScreen = null;
+  stopFitting?.();
+  stopFitting = null;
   stopStream(myScreen());
   setMyScreen(null);
   for (const s of [...Object.values(videoFeeds()), ...Object.values(screenFeeds())]) stopStream(s);
