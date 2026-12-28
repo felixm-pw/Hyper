@@ -311,11 +311,12 @@ export default function CallStage(props: {
             </div>
           )}
         </For>
-        <div class="call-face me" classList={{ video: !!ownCamera() && spotCam() !== "me", speaking: talking() && isSpeaking(props.me.userId ?? props.me.id) }} style={{ "--c": fallbackColor(props.me) }}>
+        <div class="call-face me" classList={{ video: !!ownCamera() && spotCam() !== "me", speaking: talking() && !silenced() && isSpeaking(props.me.userId ?? props.me.id) }} style={{ "--c": fallbackColor(props.me) }}>
           <Avatar room={props.me} has={mine.has()} onError={mine.fail} />
           <Show when={spotCam() !== "me" && ownCamera()} keyed>
             {(s) => <Feed stream={s} mirror={!isTestCamera(s)} />}
           </Show>
+          <MutedMark on={silenced()} />
         </div>
       </div>
       <p class="call-status">

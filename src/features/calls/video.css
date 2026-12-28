@@ -19,6 +19,7 @@
   animation: call-video-in 360ms var(--ease-out) both;
 }
 .call-stage.video .call-muted { border-radius: 16px; }
+.call-stage.video .call-face::before { border-radius: 22px; }
 .call-face.video .call-muted {
   inset: auto 8px 8px auto; width: 28px; height: 28px; border-radius: 9px; background: rgba(8, 8, 12, 0.72);
 }
@@ -80,7 +81,7 @@
 .call-stage.sharing .call-muted .ri { width: 22px; height: 22px; }
 .call-stage.sharing .call-face.video .call-muted { inset: auto 4px 4px auto; width: 20px; height: 20px; border-radius: 6px; }
 .call-stage.sharing .call-face.video .call-muted .ri { width: 12px; height: 12px; }
-.call-stage.sharing .call-face::before { inset: -5px; border-radius: 14px; filter: blur(9px); }
+.call-stage.sharing .call-face::before { inset: -4px; border-width: 2px; border-radius: 14px; }
 .call-stage.sharing .call-dim, .call-stage.sharing .call-spinner { display: none; }
 .call-stage.sharing .call-face-name { left: 4px; bottom: 4px; font-size: 10px; padding: 1px 6px; }
 .call-stage.sharing .call-status { margin: 0; font-size: 13px; }

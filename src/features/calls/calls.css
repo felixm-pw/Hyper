@@ -26,14 +26,13 @@
   padding-top: 56px; /* below the header row */
 }
 .call-people { display: flex; align-items: center; gap: 28px; }
-.call-face { position: relative; isolation: isolate; }
-/* talking: your accent colour glows out from behind them */
+.call-face { position: relative; }
+/* talking: a plain outline in your accent colour, no glow */
 .call-face::before {
-  content: ""; position: absolute; z-index: -1; inset: -12px; border-radius: 38px;
-  background: var(--accent); filter: blur(18px); opacity: 0; transform: scale(0.86); pointer-events: none;
-  transition: opacity 480ms var(--ease-out), transform 480ms var(--ease-out);
+  content: ""; position: absolute; inset: -6px; border: 3px solid var(--accent); border-radius: 33px;
+  opacity: 0; pointer-events: none; transition: opacity 260ms var(--ease-out);
 }
-.call-face.speaking::before { opacity: 0.9; transform: none; transition-duration: 140ms, 220ms; }
+.call-face.speaking::before { opacity: 1; transition-duration: 100ms; }
 .call-stage.closing .call-face::before { opacity: 0; }
 .call-face .avatar {
   width: 96px; height: 96px; border-radius: 27px; font-size: 36px;
