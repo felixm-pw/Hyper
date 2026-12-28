@@ -35,6 +35,7 @@ import palette from "remixicon/icons/Design/palette-line.svg?raw";
 import info from "remixicon/icons/System/information-line.svg?raw";
 import copy from "remixicon/icons/Document/file-copy-line.svg?raw";
 import check from "remixicon/icons/System/check-line.svg?raw";
+import mail from "remixicon/icons/Business/mail-line.svg?raw";
 import bell from "remixicon/icons/Media/notification-3-line.svg?raw";
 import download from "remixicon/icons/System/download-2-line.svg?raw";
 import filePdf from "remixicon/icons/Document/file-pdf-2-line.svg?raw";
@@ -72,7 +73,7 @@ const icons = {
   dice, coin, emotion, attachment, mic, stop, send, search, gallery, close, link, voice, file,
   settings, user, shield, key, eye, folder, arrowDown, chevronRight, chatNew, flag, video, videoOff, share, fullscreen, fullscreenExit, devices, palette, info, copy, check, logout, imageAdd, trash,
   github, star, fork, youtube, play, phone, userAdd, pause, edit, volume, chats, hashtag,
-  micOff, headphone, add, code, reply, bell, bellOff, download, filePdf, fileGeneric, fileZip, fileText, external, upload,
+  micOff, headphone, add, code, reply, mail, bell, bellOff, download, filePdf, fileGeneric, fileZip, fileText, external, upload,
   music, skipNext, volumeMute,
 };
 export type IconName = keyof typeof icons;

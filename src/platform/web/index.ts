@@ -2,6 +2,8 @@ import { personal, listEmojis } from "./emoji";
 import { sevenTv } from "./sevenTv";
 import { calls, bindCalls } from "./calls";
 import { listen, bindListen } from "./listen";
+import { bindPresence } from "./presence";
+export { presence } from "./presence";
 import {
   ClientEvent,
   EventType,
@@ -104,6 +106,7 @@ function bind(c: MatrixClient) {
   c.on(RoomEvent.Redaction, render);
   c.on(MatrixEventEvent.Decrypted, render);
   c.on(CryptoEvent.VerificationRequestReceived, watch);
+  bindPresence(c);
   c.on(RoomMemberEvent.Typing, (_, m) => {
     const people = c.getRoom(m.roomId)?.getMembers() ?? [];
     emit(

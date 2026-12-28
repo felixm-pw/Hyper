@@ -11,7 +11,7 @@
 .channel.notify-off .channel-name { opacity: 0.55; }
 .room-muted, .channel-muted { flex: none; display: grid; place-items: center; color: var(--muted); }
 .channel-muted { margin-left: auto; }
-/* right after the name, clear of the unread glow on the right edge */
+/* at the right, before the unread count */
 .room-muted { margin-left: -6px; }
 .room-muted .ri, .channel-muted .ri { width: 15px; height: 15px; }
 .room-muted { position: relative; z-index: 1; }

@@ -8,7 +8,7 @@
 .modal {
   width: min(460px, calc(100vw - 32px)); background: var(--panel);
   border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 24px 64px rgb(0 0 0 / calc(0.5 * var(--shade)));
   animation: fx-pop var(--dur-slow) var(--ease-out) backwards;
 }
 .modal header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }

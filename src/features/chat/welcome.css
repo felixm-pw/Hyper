@@ -60,7 +60,7 @@
 }
 
 /* under your name while sync is down: a small spinner, then what it is doing */
-.sync-status { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 400; color: #f0b86e; }
+.sync-status { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 400; color: var(--warn-text); }
 .sync-spinner {
   flex: none; width: 9px; height: 9px; border-radius: 50%;
   border: 1.5px solid rgba(240, 184, 110, 0.25); border-top-color: currentColor;

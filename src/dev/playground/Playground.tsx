@@ -17,7 +17,9 @@ import { draftFor, saveDraft } from "@/dev/playground/drafts";
 import Icon from "@/components/icons/Icon";
 import { gameText, runCommand } from "@/features/games/games";
 import Message, { continues, DayDivider, startsDay } from "@/features/chat/messages/Message";
-import RoomList, { EmptyChats } from "@/features/chat/sidebar/RoomList";
+import { setOnline } from "@/features/chat/sidebar/chips";
+import DmSidebar from "@/features/chat/sidebar/DmSidebar";
+import { EmptyChats } from "@/features/chat/sidebar/RoomList";
 import Lobby from "@/features/spaces/Lobby";
 import Verification from "@/features/security/Verification";
 import { LightboxHost } from "@/features/media/Lightbox";
@@ -91,8 +93,8 @@ const [profile, setProfileStore] = createStore<Profile>({
 });
 
 const rooms: Room[] = [
-  { id: "!a", name: "Mira", unread: 3, avatar: fakeAvatar("#1b2433", "#ff7a59", "#ffd2b8") },
-  { id: "!b", name: "Theo", avatar: fakeAvatar("#e9eef2", "#2f7de1", "#16324f") },
+  { id: "!a", name: "Mira", unread: 3, userId: "@mira:matrix.org", avatar: fakeAvatar("#1b2433", "#ff7a59", "#ffd2b8") },
+  { id: "!b", name: "Theo", userId: "@theo:matrix.org", avatar: fakeAvatar("#e9eef2", "#2f7de1", "#16324f") },
   { id: "!c", name: "Sasha", avatar: fakeAvatar("#203a26", "#8ee06d", "#f4f1de") },
   { id: "!d", name: "Jun", unread: 1, userId: "@jun:monero.social" }, // no avatar: colour from ID
   { id: "!e", name: "the other groupchat", avatar: fakeAvatar("#2a2a2a", "#777777", "#cccccc"), group: true, members: 4 },
@@ -257,6 +259,13 @@ const msg = (own: boolean, body: string): Item => ({
 
 export default function Playground() {
   onCleanup(followListening(fakeListenBackend));
+  // chips.ts: one of each status, and Mira going away and back
+  setOnline("@theo:matrix.org", "offline");
+  setOnline("@jun:monero.social", "away");
+  let miraOn = true;
+  const mira = setInterval(() => setOnline(rooms[0].userId!, (miraOn = !miraOn) ? "online" : "offline"), 15000);
+  setOnline(rooms[0].userId!, "online");
+  onCleanup(() => clearInterval(mira));
   const [current, setCurrent] = createSignal<Room | null>(location.search.includes("welcome") ? null : rooms[0]);
   // Servers: ?server opens the first one. Two people are already in Lounge.
   const [server, setServer] = createSignal<string | null>(location.search.includes("server") ? "!s1" : null);
@@ -761,7 +770,7 @@ export default function Playground() {
       <ServerRail
         servers={serverList}
         active={server()}
-        dmUnread={roomList.reduce((n, r) => n + (r.unread ?? 0), 0)}
+        dmUnread={roomList.reduce((n, r) => n + (r.unread ?? 0), invites().length)}
         unreadOf={(s) =>
           (channels[s.id] ?? []).flatMap((c) => c.channels).filter((c) => c.joined)
             .reduce((n, c) => n + alertCount({ id: c.id, unread: c.unread }), 0)
@@ -789,13 +798,6 @@ export default function Playground() {
           if (notificationsOpen() && current() === before) closeNotifications();
         }}
         onAddServer={() => setAddServer(true)}
-        onNewChat={() => setNewChat(true)}
-        notifications={{
-          open: notificationsOpen() && !settings(),
-          count: invites().length,
-          onToggle: () => (notificationsOpen() && !settings() ? closeNotifications() : openNotifications()),
-          menu: () => devMenu(),
-        }}
       />
       <aside class="sidebar">
         <div class="sidebar-body">
@@ -824,9 +826,17 @@ export default function Playground() {
             )}
           </Show>
           <Show when={!openServer()}>
-          <RoomList
+          <DmSidebar
             rooms={visibleChats(roomList)}
-            currentId={settings() ? undefined : current()?.id}
+            all={roomList}
+            onNewChat={() => setNewChat(true)}
+            invites={{
+              open: notificationsOpen() && !settings(),
+              count: invites().length,
+              onToggle: () => (notificationsOpen() && !settings() ? closeNotifications() : openNotifications()),
+              menu: () => devMenu(),
+            }}
+            currentId={settings() || notificationsOpen() ? undefined : current()?.id}
             empty={<EmptyChats hidden={hiddenCount(roomList)} onNewChat={() => setNewChat(true)} onUnhide={unhideAll} />}
             menu={(room) => [
               notifyMenuItem(room.id),
@@ -857,6 +867,9 @@ export default function Playground() {
             />
           </Show>
         </div>
+      </aside>
+      {/* a floating box under the rail and the sidebar: your call, the music, then you */}
+      <div class="sidebar-card">
         <VoiceBar
           onOpen={(w) => {
             setServer(w.server.id);
@@ -881,7 +894,7 @@ export default function Playground() {
             </Show>
           }
         />
-      </aside>
+      </div>
       <main class="main" ref={mainEl}>
         <Show when={verifyBannerPreview()}>
           <RecoveryBanner preview onDone={() => {}} onClose={() => setVerifyBannerPreview(false)} />
@@ -1083,6 +1096,7 @@ export default function Playground() {
                   </div>
                 </Show>
                 {suggest.view()}
+                <div class="composer-box">
                 <Show when={replying()}>
                   {(r) => (
                     <div class="composer-reply">
@@ -1101,9 +1115,6 @@ export default function Playground() {
                 </Show>
                 {files.tray()}
                 <div class="row">
-                  <button class="icon" title="Emoji" ref={pickerButton} onClick={() => setPicker(!picker())}>
-                    <Icon name="emotion" />
-                  </button>
                   <button class="icon" title={attachTitle()} aria-label="Attach files" onClick={() => fileInput.click()}>
                     <Icon name="attachment" />
                   </button>
@@ -1144,12 +1155,16 @@ export default function Playground() {
                       }
                     }}
                   />
+                  <button class="icon" title="Emoji" ref={pickerButton} onClick={() => setPicker(!picker())}>
+                    <Icon name="emotion" />
+                  </button>
                   <button class="icon" title="Record voice note">
                     <Icon name="mic" />
                   </button>
                   <button class="icon primary" title="Send" onClick={send} disabled={!text().trim() && !files.pending().length}>
                     <Icon name="send" />
                   </button>
+                </div>
                 </div>
               </div>
               <Show when={!lobby() && !notificationsOpen()}><ListenPaneHost /></Show>

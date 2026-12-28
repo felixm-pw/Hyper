@@ -12,8 +12,8 @@
 .call-stage {
   position: absolute; top: 0; left: 0; right: 0; height: 50%; z-index: 2;
   isolation: isolate; overflow: hidden; background: var(--bg);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid rgb(var(--ink) / 0.06);
+  box-shadow: 0 10px 30px rgb(0 0 0 / calc(0.35 * var(--shade)));
 }
 /* the same glow as the header */
 .call-stage > .room-bg img { transform: scale(1.4); filter: blur(22px) saturate(1.9) brightness(0.78); }
@@ -29,7 +29,7 @@
 .call-face { position: relative; }
 .call-face .avatar {
   width: 96px; height: 96px; border-radius: 27px; font-size: 36px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.35 * var(--shade)));
 }
 /* ringing: their face darkens and a spinner turns over it */
 .call-dim { position: absolute; inset: 0; border-radius: 27px; background: rgba(8, 8, 12, 0.55); opacity: 0; }
@@ -45,7 +45,7 @@
 .call-face.me { animation: call-me-in 460ms var(--ease-out) 380ms both; }
 .call-status {
   margin: 4px 0 0; font-size: 15px; font-weight: 600; color: #fff;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 10px rgb(0 0 0 / calc(0.5 * var(--shade)));
   animation: call-rise 400ms var(--ease-out) 520ms both;
 }
 .call-hangup {
@@ -76,7 +76,7 @@
   position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 50;
   display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 999px;
   background: color-mix(in srgb, var(--panel) 86%, transparent); border: 1px solid var(--border); backdrop-filter: blur(10px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 30px rgb(0 0 0 / calc(0.45 * var(--shade)));
   animation: typing-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 .call-toast-text { font-weight: 600; white-space: nowrap; }

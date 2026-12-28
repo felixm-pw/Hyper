@@ -1,0 +1,22 @@
+/* EXPERIMENT (chips.ts): each chat as one long chip. Everything is under
+   .room-list.chips, so without that class nothing here applies. */
+.room-list.chips { gap: 5px; }
+.room-list.chips .room { border-radius: 999px; padding: 3px 14px 3px 3px; gap: 10px; contain-intrinsic-size: auto 28px; }
+.room-list.chips .room-indicator { border-radius: 999px; }
+
+.room-face { position: relative; flex: none; width: 28px; height: 28px; transition: transform var(--dur) var(--ease-back); }
+.room:hover .room-face { transform: scale(1.06); }
+.room-list.chips .avatar { width: 100%; height: 100%; border-radius: 50%; font-size: 12.5px; }
+.room-list.chips .room:hover .avatar { transform: none; } /* the face grows as one, dot included */
+/* a bite out of the avatar around the dot, so the chip shows through as its padding */
+.room-face.known .avatar { mask: radial-gradient(circle at calc(100% - 3.5px) calc(100% - 3.5px), transparent 6.5px, #000 7px); }
+.room-dot {
+  position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%;
+  background: var(--good); animation: fx-pop var(--dur) var(--ease-back) backwards;
+  transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+  border: 2px solid var(--good);
+}
+.room-dot.away { background: #e0a33a; border-color: #e0a33a; }
+.room-dot.offline { background: transparent; border-color: color-mix(in oklab, var(--text) 55%, transparent); }
+/* the count sits in the round end: as far from the right as from the top and bottom */
+.room-list.chips .room-unread.shown { margin-right: -7px; }

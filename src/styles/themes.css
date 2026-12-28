@@ -1,20 +1,65 @@
-:root {
-  --bg: #15161a;
-  --panel: #1c1e24;
-  --panel-2: #24272f;
-  --border: #2e323c;
-  --text: #e6e8ee;
-  --muted: #8b91a0;
-  --accent: #7c6cf2;
-  --accent-bright: #b9b0ff;
-  --accent-glow: color-mix(in srgb, var(--accent) 45%, transparent);
-  /* menus, the deep login/welcome backdrop, a tinted panel (theme.ts sets all of these from your colour) */
-  --menu: #1e1f26;
-  --deep: #15121f;
-  --tint-panel: #2a2540;
+/* Two palettes, dark and light, both worked out from your hue: near-grey tints
+   for backgrounds, panels, borders and text, and a strong colour for the
+   accent. theme.ts sets --hue and --lift (Brightness), and data-theme. */
+:root { --hue: 285; --lift: 0; }
+
+:root, :root[data-theme="light"] :is(.login-screen, .welcome, .lightbox) {
+  /* the login, welcome screen and picture viewer stay dark in both */
+  --bg: oklch(calc(0.201 + var(--lift)) 0.0081 calc(var(--hue) - 10));
+  --panel: oklch(calc(0.236 + var(--lift)) 0.0119 calc(var(--hue) - 14));
+  --panel-2: oklch(calc(0.273 + var(--lift)) 0.0155 calc(var(--hue) - 16));
+  --border: oklch(calc(0.317 + var(--lift)) 0.0187 calc(var(--hue) - 17));
+  --menu: oklch(calc(0.241 + var(--lift)) 0.0134 calc(var(--hue) - 6));
+  /* the login and welcome backdrop, and a tinted panel */
+  --deep: oklch(calc(0.193 + var(--lift)) 0.0262 calc(var(--hue) + 9));
+  --tint-panel: oklch(calc(0.283 + var(--lift)) 0.049 calc(var(--hue) + 6));
+  --text: oklch(0.931 0.0084 calc(var(--hue) - 14));
+  --muted: oklch(0.657 0.0233 calc(var(--hue) - 17));
+  --accent: oklch(0.615 0.1937 var(--hue));
+  --accent-bright: oklch(0.794 0.1111 calc(var(--hue) + 4));
+  --accent-glow: oklch(0.615 0.1937 var(--hue) / 0.45);
   --accent-text: #fff;
   --danger: #ef6b6b;
+  --good: #3ec27f;
+  --good-text: #7fe0a0;
+  --warn-text: #f0b86e;
+  --bad-text: #f07a7e;
+  /* faint washes and outlines: rgb(var(--ink) / 0.06). Shadows scale by --shade. */
+  --ink: 255 255 255;
+  --shade: 1;
+  /* floating boxes: the message box, and you at the foot of the sidebar */
+  --float: oklch(calc(0.262 + var(--lift)) 0.0145 calc(var(--hue) - 16));
+  --float-border: oklch(calc(0.33 + var(--lift)) 0.0187 calc(var(--hue) - 17));
   color-scheme: dark;
   color: var(--text);
+}
+:root[data-theme="light"] {
+  --bg: oklch(min(1, 0.988 + var(--lift)) 0.002 var(--hue));
+  --panel: oklch(min(1, 0.966 + var(--lift)) 0.0035 var(--hue));
+  --panel-2: oklch(min(1, 0.94 + var(--lift)) 0.006 var(--hue));
+  --border: oklch(min(0.94, 0.9 + var(--lift)) 0.008 var(--hue));
+  --menu: oklch(min(1, 1 + var(--lift)) 0.001 var(--hue));
+  --deep: oklch(min(1, 0.94 + var(--lift)) 0.012 var(--hue));
+  --tint-panel: oklch(min(1, 0.95 + var(--lift)) 0.022 var(--hue));
+  --text: oklch(0.27 0.012 var(--hue));
+  --muted: oklch(0.53 0.016 var(--hue));
+  --accent: oklch(0.585 0.2 var(--hue));
+  --accent-bright: oklch(0.52 0.19 var(--hue));
+  --accent-glow: oklch(0.615 0.1937 var(--hue) / 0.28);
+  --danger: #d6393f;
+  --good: #1c8f56;
+  --good-text: #1a8450;
+  --warn-text: #9a6207;
+  --bad-text: #cc343a;
+  --ink: 24 24 40;
+  --shade: 0.28;
+  --float: oklch(min(1, 1 + var(--lift)) 0.001 var(--hue));
+  --float-border: oklch(min(0.94, 0.915 + var(--lift)) 0.007 var(--hue));
+  color-scheme: light;
+}
+:root {
+  --float-gap: 10px;
+  --float-radius: 14px;
+  --float-shadow: 0 4px 16px rgb(0 0 0 / calc(0.22 * var(--shade)));
   background: var(--bg);
 }

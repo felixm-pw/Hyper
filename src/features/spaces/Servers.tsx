@@ -8,7 +8,7 @@
 import { createEffect, createMemo, createSignal, For, on, onMount, Show, untrack, type Accessor } from "solid-js";
 import type { Category, Channel, Person, Room, Server } from "@/types";
 import { accentFromId } from "@/styles/accent";
-import { activeCall, callMembers, deafenedNow, hangUp, inCall, isSpeaking, setDeafened, setMicMuted, silenced, type VoicePlace } from "@/features/calls/call";
+import { activeCall, callMembers, deafenedNow, hangUp, inCall, isSpeaking, silenced, type VoicePlace } from "@/features/calls/call";
 import Icon, { type IconName } from "@/components/icons/Icon";
 import { openContextMenu, type MenuItem } from "@/components/overlays/ContextMenu";
 import { alerts, alertCount, isMuted, notifyMenuItem, unmuteMenuItems } from "@/features/notifications/notifyModes";
@@ -119,63 +119,47 @@ export function ServerRail(props: {
   /** The Direct messages icon's right-click menu. */
   dmMenu?: () => MenuItem[];
   onSelect: (serverId: string | null) => void;
-  /** The two buttons pinned at the foot of the rail. */
+  /** The button under the servers. */
   onAddServer?: () => void;
-  onNewChat?: () => void;
-  /** The notifications pane (invites): open, how many are waiting, toggle. */
-  notifications?: { open: boolean; count: number; onToggle: () => void; menu?: () => MenuItem[] };
 }) {
   const slots = railSlots(() => props.servers);
   return (
     <nav class="server-rail" aria-label="Servers">
-      <RailItem
-        label="Direct messages"
-        active={props.active === null}
-        unread={props.dmUnread}
-        badge
-        onSelect={() => props.onSelect(null)}
-        onMenu={props.dmMenu && ((e) => openContextMenu(e, props.dmMenu!()))}
-      >
-        <span class="rail-icon dm"><Icon name="chats" /></span>
-      </RailItem>
-      <div class="rail-sep" />
-      <div class="rail-servers">
-        <For each={slots()} fallback={<p class="rail-empty" title="Servers you join in Element or Cinny show here">No servers</p>}>
-          {(slot, i) => (
-            <RailItem
-              label={slot.server().name}
-              active={!slot.leaving() && props.active === slot.id}
-              unread={slot.leaving() ? 0 : props.unreadOf ? props.unreadOf(slot.server()) : slot.server().unread}
-              index={i()}
-              fresh={slot.fresh}
-              leaving={slot.leaving()}
-              onGone={() => slots.drop(slot)}
-              onSelect={() => !slot.leaving() && props.onSelect(slot.id)}
-              onMenu={props.menu && ((e) => !slot.leaving() && openContextMenu(e, props.menu!(slot.server())))}
-            >
-              <ServerIcon server={slot.server()} />
-            </RailItem>
-          )}
-        </For>
-      </div>
-      {/* pinned below the servers, however many there are */}
-      <div class="rail-pinned">
+      <div class="rail-body">
+        <RailItem
+          label="Direct messages"
+          active={props.active === null}
+          unread={props.dmUnread}
+          badge
+          onSelect={() => props.onSelect(null)}
+          onMenu={props.dmMenu && ((e) => openContextMenu(e, props.dmMenu!()))}
+        >
+          <span class="rail-icon dm"><Icon name="chats" /></span>
+        </RailItem>
         <div class="rail-sep" />
-        <RailAction label="Add a server" icon="add" onClick={props.onAddServer} />
-        <RailAction label="New chat" icon="chatNew" onClick={props.onNewChat} />
-        <Show when={props.notifications}>
-          {(n) => (
-            <RailAction
-              label={n().count ? `Notifications (${n().count})` : "Notifications"}
-              icon="bell"
-              class="notifications-toggle"
-              active={n().open}
-              badge={n().count}
-              onClick={n().onToggle}
-              onMenu={n().menu && ((e) => openContextMenu(e, n().menu!()))}
-            />
-          )}
-        </Show>
+        <div class="rail-servers">
+          <For each={slots()} fallback={<p class="rail-empty" title="Servers you join in Element or Cinny show here">No servers</p>}>
+            {(slot, i) => (
+              <RailItem
+                label={slot.server().name}
+                active={!slot.leaving() && props.active === slot.id}
+                unread={slot.leaving() ? 0 : props.unreadOf ? props.unreadOf(slot.server()) : slot.server().unread}
+                index={i()}
+                fresh={slot.fresh}
+                leaving={slot.leaving()}
+                onGone={() => slots.drop(slot)}
+                onSelect={() => !slot.leaving() && props.onSelect(slot.id)}
+                onMenu={props.menu && ((e) => !slot.leaving() && openContextMenu(e, props.menu!(slot.server())))}
+              >
+                <ServerIcon server={slot.server()} />
+              </RailItem>
+            )}
+          </For>
+        </div>
+        {/* right under the last server, and always in view however many there are */}
+        <div class="rail-pinned">
+          <RailAction label="Add a server" icon="add" onClick={props.onAddServer} />
+        </div>
       </div>
     </nav>
   );
@@ -220,32 +204,13 @@ function RailItem(props: {
   );
 }
 
-/** One of the buttons pinned at the foot of the rail. */
-function RailAction(props: {
-  label: string;
-  icon: IconName;
-  onClick?: () => void;
-  class?: string;
-  /** Its pane is open (lit up, like the open server). */
-  active?: boolean;
-  /** A red count in the corner. */
-  badge?: number;
-  onMenu?: (e: MouseEvent) => void;
-}) {
+/** A button under the servers. */
+function RailAction(props: { label: string; icon: IconName; onClick?: () => void }) {
   return (
-    <div class={`rail-item ${props.class ?? ""}`} classList={{ active: !!props.active }} onContextMenu={(e) => props.onMenu?.(e)}>
-      <button
-        class="rail-button"
-        title={props.label}
-        aria-label={props.label}
-        aria-pressed={props.active === undefined ? undefined : props.active}
-        onClick={() => props.onClick?.()}
-      >
+    <div class="rail-item">
+      <button class="rail-button" title={props.label} aria-label={props.label} onClick={() => props.onClick?.()}>
         <span class="rail-icon action"><Icon name={props.icon} /></span>
       </button>
-      <Show when={props.badge}>
-        <span class="rail-badge">{props.badge! > 99 ? "99+" : props.badge}</span>
-      </Show>
     </div>
   );
 }
@@ -618,26 +583,6 @@ export function VoiceBar(props: {
             </span>
           </button>
           <div class="voice-status-controls">
-            <button
-              class="icon voice-status-toggle"
-              classList={{ on: silenced() }}
-              title={silenced() ? "Unmute" : "Mute"}
-              aria-label={silenced() ? "Unmute" : "Mute"}
-              aria-pressed={silenced()}
-              onClick={() => setMicMuted(!silenced())}
-            >
-              <Icon name={silenced() ? "micOff" : "mic"} />
-            </button>
-            <button
-              class="icon voice-status-toggle deafen"
-              classList={{ on: deafenedNow() }}
-              title={deafenedNow() ? "Undeafen" : "Deafen"}
-              aria-label={deafenedNow() ? "Undeafen" : "Deafen"}
-              aria-pressed={deafenedNow()}
-              onClick={() => setDeafened(!deafenedNow())}
-            >
-              <Icon name="headphone" />
-            </button>
             <ShareButton class="icon voice-status-toggle share" />
             <CameraButton class="icon voice-status-toggle camera" />
             <button

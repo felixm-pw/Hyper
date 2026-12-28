@@ -283,6 +283,8 @@ export default function Composer(props: {
 
       {suggest.view()}
 
+      {/* the floating box: what you're replying to, files, then the message and its buttons */}
+      <div class="composer-box">
       <Show when={props.replyTo}>
         {(r) => (
           <div class="composer-reply">
@@ -302,9 +304,6 @@ export default function Composer(props: {
       <div class="row">
         <div class="composer-slot" classList={{ voice: voiceShown() }}>
         <div class="composer-text" classList={{ away: voiceOn() }} inert={voiceOn() || undefined}>
-        <button class="icon" title="Emoji" ref={pickerButton} onClick={() => setPicker(!picker())}>
-          <Icon name="emotion" />
-        </button>
         <button class="icon" title={attachTitle()} aria-label="Attach files" onClick={() => fileInput.click()}>
           <Icon name="attachment" />
         </button>
@@ -343,6 +342,9 @@ export default function Composer(props: {
             }
           }}
         />
+        <button class="icon" title="Emoji" ref={pickerButton} onClick={() => setPicker(!picker())}>
+          <Icon name="emotion" />
+        </button>
         </div>
         <Show when={voiceShown()}>
           <VoiceBar voice={voice} from={micButton} leaving={!voiceOn()} />
@@ -366,6 +368,7 @@ export default function Composer(props: {
         >
           <Icon name="send" />
         </button>
+      </div>
       </div>
       <Show when={uploading()}>
         <p class="muted pad">Uploading…</p>

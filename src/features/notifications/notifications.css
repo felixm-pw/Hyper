@@ -6,13 +6,14 @@
   min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center;
   background: var(--danger); color: #fff; font-size: 11.5px; font-weight: 700;
 }
-.notifications-empty { gap: 14px; }
-.notifications-empty-icon {
-  flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-bright);
+/* none waiting: a big dimmed envelope in the middle of the page */
+.notifications-page .settings-body:has(> .notifications-empty) { display: grid; place-items: center; padding: 24px; }
+.notifications-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding-bottom: 6vh; color: var(--muted);
+  animation: fx-rise var(--dur-slow) var(--ease-out) backwards;
 }
-.notifications-empty-icon .ri { width: 22px; height: 22px; }
-.notifications-empty-text { display: flex; flex-direction: column; gap: 2px; }
+.notifications-empty .ri { width: 96px; height: 96px; opacity: 0.35; }
+.notifications-empty p { margin: 0; font-size: 16px; font-weight: 600; }
 /* one invite: a row of the section's card */
 .settings-row.invite { gap: 12px; padding: 12px 14px; transition: opacity var(--dur) var(--ease-out); }
 .settings-row.invite.busy { opacity: 0.7; }
@@ -27,5 +28,3 @@
 .invite-actions { flex: none; display: flex; gap: 8px; }
 .invite-actions button { padding: 6px 14px; }
 .invite-decline:hover:not(:disabled) { color: #fff; background: #e5484d; border-color: #e5484d; }
-/* the bell, lit while its pane is open */
-.rail-item.active .rail-icon.action { background: var(--accent); color: var(--accent-text); }

@@ -132,6 +132,15 @@ export interface ClientApi {
   verificationCancel: () => Promise<void>;
 }
 
+export type OnlineState = "online" | "away" | "offline";
+/** Who's online (an experiment, web only: features/chat/sidebar/chips.ts). */
+export interface PresenceApi {
+  /** Called when someone's status changes. Returns a function that stops it. */
+  follow: (fn: (userId: string, state: OnlineState) => void) => () => void;
+  /** Someone's status now; null when their server doesn't share it. */
+  get: (userId: string) => Promise<OnlineState | null>;
+}
+
 export interface ClientEvents {
   /** Invites waiting for you changed (a new one, or one dealt with). */
   invites: (cb: (list: Invite[]) => void) => Promise<UnlistenFn>;

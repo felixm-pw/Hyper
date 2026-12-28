@@ -12,6 +12,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import type { EmojiPackApi } from "@/platform/contracts";
 import type { Profile, RecoveryState, Room } from "@/types";
 import AudioSettings, { NotificationSettings } from "@/features/calls/AudioSettings";
+import { deafenedNow, setDeafened, setMicMuted, silenced } from "@/features/calls/call";
 import EmojiSettings from "@/features/emoji/EmojiSettings";
 import Icon, { type IconName } from "@/components/icons/Icon";
 import { duration, EASE, play, reducedMotion } from "@/motion";
@@ -22,7 +23,7 @@ import {
 import { Avatar, Backdrop, createAvatar, fallbackColor } from "@/features/chat/sidebar/RoomFace";
 import CropEditor, { cropImage, type Crop } from "@/features/media/CropEditor";
 import "@/features/settings/settings.css";
-import { accentAt, BRIGHTNESS_STEPS, brightness, DEFAULT_HUE, hue, resetTheme, setBrightness, setHue } from "@/styles/theme";
+import { accentAt, BRIGHTNESS_STEPS, brightness, DEFAULT_HUE, hue, mode, resetTheme, setBrightness, setHue, setMode } from "@/styles/theme";
 
 /** Quick picks for the colour slider: Hyper's purple first. */
 const SWATCHES: { hue: number; name: string }[] = [
@@ -85,8 +86,8 @@ async function copyText(text: string) {
 
 /**
  * You, at the foot of the sidebar: your picture, your username in short
- * ("alice" for @alice:example.org; click to copy the full ID) and the
- * settings button. `status` shows under the name (sync trouble).
+ * ("alice" for @alice:example.org; click to copy the full ID), your
+ * mic and sound, and the settings button. `status` shows under the name (sync trouble).
  */
 export function MePanel(props: {
   profile: Profile;
@@ -117,15 +118,38 @@ export function MePanel(props: {
         </Show>
         {props.status}
       </button>
-      <button
-        class="icon me-settings"
-        classList={{ open: props.settingsOpen }}
-        title={props.settingsOpen ? "Close settings (Esc)" : "Settings"}
-        aria-pressed={props.settingsOpen}
-        onClick={props.onSettings}
-      >
-        <Icon name="settings" />
-      </button>
+      <div class="me-buttons">
+        {/* work with or without a call: what you set here is how you join the next one */}
+        <button
+          class="icon me-toggle"
+          classList={{ on: silenced() }}
+          title={silenced() ? "Unmute" : "Mute"}
+          aria-label={silenced() ? "Unmute" : "Mute"}
+          aria-pressed={silenced()}
+          onClick={() => setMicMuted(!silenced())}
+        >
+          <Icon name={silenced() ? "micOff" : "mic"} />
+        </button>
+        <button
+          class="icon me-toggle deafen"
+          classList={{ on: deafenedNow() }}
+          title={deafenedNow() ? "Undeafen" : "Deafen"}
+          aria-label={deafenedNow() ? "Undeafen" : "Deafen"}
+          aria-pressed={deafenedNow()}
+          onClick={() => setDeafened(!deafenedNow())}
+        >
+          <Icon name="headphone" />
+        </button>
+        <button
+          class="icon me-settings"
+          classList={{ open: props.settingsOpen }}
+          title={props.settingsOpen ? "Close settings (Esc)" : "Settings"}
+          aria-pressed={props.settingsOpen}
+          onClick={props.onSettings}
+        >
+          <Icon name="settings" />
+        </button>
+      </div>
     </footer>
   );
 }
@@ -741,7 +765,7 @@ function MessageAppearance() {
           <For each={samples}>{([time, name, body]) => (
             <div class="msg compact">
               <span class="c-time">{time}</span>
-              <span class="sender" style={{ color: name === "You" ? "var(--accent-bright)" : "#67d5b4" }}>{name}</span>
+              <span class="sender" style={{ "--name": name === "You" ? "var(--accent-bright)" : "#67d5b4" }}>{name}</span>
               <div class="body"><span class="text">{body}</span></div>
             </div>
           )}</For>
@@ -755,6 +779,19 @@ function AppearanceSettings() {
   const changed = () => hue() !== DEFAULT_HUE || brightness() !== 0;
   return (
     <>
+      <Section title="Theme">
+        <div class="settings-choice" role="radiogroup" aria-label="Theme">
+          <For each={["light", "dark"] as const}>
+            {(m) => (
+              <label class="settings-choice-option" classList={{ on: mode() === m }}>
+                <input type="radio" name="theme" checked={mode() === m} onChange={() => setMode(m)} />
+                <span class={`theme-preview ${m}`} aria-hidden="true"><i /><i /><i /></span>
+                <span>{m === "light" ? "Light" : "Dark"}</span>
+              </label>
+            )}
+          </For>
+        </div>
+      </Section>
       <Section title="Colour">
         <div class="settings-field theme-field">
           <span class="settings-volume-head">
@@ -903,8 +940,8 @@ function DeveloperSettings() {
           <span class="settings-item-hint">
             Adds testing tools to the app. Right-click a direct message for Test new message (acts
             as if they'd just messaged you; nothing is sent), Receive fake call (rings like a real
-            call; answering connects to nothing), Add fake invite (a made-up chat or server invite in
-            Notifications; also on the bell), Create test group (a group chat with only you
+            call; answering connects to nothing), Add fake invite (a made-up chat or server invite;
+            right-click Invites for it too), Create test group (a group chat with only you
             in it), Show login screen (to work on its design; Esc goes back), Show verify banner
             (the Security Key banner; nothing is checked), Show backup banner (the Security Key
             setup bar and dialog; it shows a made-up key and creates nothing) and Show reconnecting ("Reconnecting…"

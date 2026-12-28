@@ -43,8 +43,11 @@
 }
 /* no extra gap when a new group starts (a later time): every line is spaced the same */
 .day-divider + .msg.compact { margin-top: 4px; }
-.msg.compact:hover { background: rgba(255, 255, 255, 0.035); }
+.msg.compact:hover { background: rgb(var(--ink) / 0.035); }
 .msg.compact > :nth-child(n + 3) { grid-column: 3; }
+/* cards, pictures and embeds, and what's under them: on the next line, from
+   where the names start, so they line up whatever the name's length */
+.msg.compact.own-line > .body:nth-child(n + 3), .msg.compact.own-line > .body ~ *, .msg.compact > .embeds:nth-child(n + 3), .msg.compact > .embeds ~ * { grid-column: 2 / -1; }
 .msg.compact .c-time {
   font-size: 11px; line-height: inherit; color: var(--muted); text-align: right; white-space: nowrap;
   font-variant-numeric: tabular-nums;

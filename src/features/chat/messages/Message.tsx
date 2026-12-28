@@ -282,6 +282,7 @@ export default function Message(props: {
         followed: !!props.followed,
         jumbo: jumbo() > 0,
         game: !!game(),
+        "own-line": !!game() || OWN_LINE.has(props.item.kind),
         editing: !!props.editing,
         compact: compact(),
       }}
@@ -302,7 +303,7 @@ export default function Message(props: {
       <Show when={compact()}>
         {/* time (first line of a group only; on hover for the rest), name, message */}
         <span class="c-time" title={new Date(props.item.ts).toLocaleString()}>{time()}</span>
-        <span class="sender" title={props.item.sender} style={{ color: nameColor() }}>
+        <span class="sender" title={props.item.sender} style={{ "--name": nameColor() }}>
           {props.item.senderName ?? props.item.sender}
         </span>
       </Show>
@@ -486,6 +487,9 @@ function EditBox(props: { body: string; onDone: (text: string | null) => void })
 
 /** Kinds whose text can hold links worth an embed. */
 const TEXT_KINDS = new Set<Item["kind"]>(["text", "emote", "notice"]);
+
+/** Kinds that go on the line under the name in the compact view, so they line up whatever the name's length. */
+const OWN_LINE = new Set<Item["kind"]>(["image", "video", "sticker", "audio", "file"]);
 
 /** A picture's size on screen, known before it loads (from the size its
  *  sender gave), so nothing jumps when it arrives. Fits in 360×360. */

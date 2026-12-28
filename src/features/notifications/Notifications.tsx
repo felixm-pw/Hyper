@@ -1,6 +1,6 @@
-// The Notifications page: the bell at the foot of the server rail slides it
+// The Invites page: Invites, above your chats (DmSidebar.tsx), slides it
 // into the main pane like a chat (paneSwap.ts; Esc goes back, as from a chat).
-// For now it holds your invites (to chats and servers), each with Accept and Decline.
+// It holds your invites (to chats and servers), each with Accept and Decline.
 
 import { createSignal, For, Show } from "solid-js";
 import { errorText } from "@/utils/errorText";
@@ -29,8 +29,8 @@ export default function Notifications(props: {
   return (
     <div class="settings-view notifications-page">
       <header class="settings-head">
-        <span class="settings-head-icon"><Icon name="bell" /></span>
-        <h2>Notifications</h2>
+        <span class="settings-head-icon"><Icon name="mail" /></span>
+        <h2>Invites</h2>
         <Show when={props.invites.length > 0}>
           <span class="notifications-count">{props.invites.length}</span>
         </Show>
@@ -39,16 +39,10 @@ export default function Notifications(props: {
         <Show
           when={props.invites.length > 0}
           fallback={
-            <section class="settings-section">
-              <h3>Invites</h3>
-              <div class="settings-row notifications-empty">
-                <span class="notifications-empty-icon"><Icon name="bell" /></span>
-                <span class="notifications-empty-text">
-                  <strong>You're all caught up</strong>
-                  <span class="settings-item-hint">Invites to chats and servers show up here.</span>
-                </span>
-              </div>
-            </section>
+            <div class="notifications-empty">
+              <Icon name="mail" />
+              <p>No new invites</p>
+            </div>
           }
         >
           <For each={groups()}>

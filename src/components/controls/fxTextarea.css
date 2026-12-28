@@ -23,7 +23,7 @@
 }
 .fx-input textarea::placeholder { color: var(--muted); }
 /* past its full height: a thin scrollbar; the mirror keeps the same gutter so lines wrap alike */
-.fx-input.scrollable textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+.fx-input.scrollable textarea { scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.22) transparent; }
 .fx-input.scrollable .fx-mirror { scrollbar-width: thin; scrollbar-gutter: stable; }
 .fx-input textarea::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: transparent; }
 

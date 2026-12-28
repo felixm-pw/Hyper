@@ -35,3 +35,6 @@
 @import "../features/notifications/notifications.css";
 @import "../features/chat/messages/files.css";
 @import "../features/chat/composer/attachments.css";
+@import "../features/chat/sidebar/dmSidebar.css";
+@import "../features/chat/sidebar/chips.css";
+@import "./light.css";

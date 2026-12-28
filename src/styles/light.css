@@ -1,0 +1,44 @@
+/* The light theme's exceptions. Its palette is in themes.css; this is for what
+   a palette can't flip: the blurred-picture glows, and colours chosen to be
+   read on dark. */
+
+/* Glows: bright and washed out, for dark text on top (dark ones are dimmed for white text). */
+[data-theme="light"] .room-bg img { filter: blur(20px) saturate(1.7) brightness(1.1) !important; }
+[data-theme="light"] .room-bg::after { background: rgb(255 255 255 / 0.68) !important; transition: background-color var(--dur) var(--ease-out); }
+[data-theme="light"] .room:hover .room-bg::after { background: rgb(255 255 255 / 0.56) !important; }
+[data-theme="light"] .room.active .room-bg::after { background: rgb(255 255 255 / 0.42) !important; }
+[data-theme="light"] .room-bg.solid { background: radial-gradient(120% 140% at 12% 50%, var(--c), color-mix(in oklab, var(--c) 45%, white)); }
+[data-theme="light"] .server-head-bg { filter: blur(18px) saturate(1.7) brightness(1.1); opacity: 0.38; }
+[data-theme="light"] :is(.room-name, .server-head-name, .profile-card-text, .call-status, .header-typing) { text-shadow: none; }
+[data-theme="light"] :is(.call-status, .header-typing) { color: var(--text); }
+
+/* contacts: the open one's frame, in your accent */
+[data-theme="light"] .room-indicator { border-color: color-mix(in oklab, var(--accent) 70%, transparent); box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.25); }
+[data-theme="light"] .icon.glass:not(.call-live) { background: rgb(255 255 255 / 0.55); border-color: rgb(var(--ink) / 0.12); color: var(--text); }
+[data-theme="light"] .icon.glass:not(.call-live):is(:hover:not(:disabled), [aria-pressed="true"]) { background: #fff; border-color: rgb(var(--ink) / 0.28); }
+
+/* names come from people's pictures, picked to glow on dark: the same colour, deeper */
+[data-theme="light"] .msg .sender { color: oklch(from var(--name) min(l, 0.52) c h); }
+[data-theme="light"] .reply-quote[style*="--reply-c"] :is(.ri, strong) { color: oklch(from var(--reply-c) min(l, 0.52) c h); }
+
+/* stronger tiles behind white letters and icons */
+[data-theme="light"] .rail-icon:not(.dm, .action) { background: color-mix(in oklab, var(--c, var(--accent)) 88%, black); }
+[data-theme="light"] .verify-bar-icon { background: var(--accent); }
+[data-theme="light"] .empty-chats-start:hover { color: var(--text); }
+
+[data-theme="light"] .channel.live .channel-icon { color: var(--good); }
+[data-theme="light"] .voice-status.connecting .voice-status-state { color: var(--warn-text); }
+[data-theme="light"] :is(.context-item.destructive:not(.armed), .voice-status-toggle.on:not(.camera)) { color: var(--danger); }
+[data-theme="light"] .embed-tag.warn { color: var(--warn-text); }
+
+/* files over the limit */
+[data-theme="light"] .drop-overlay.rejected { background: color-mix(in srgb, #ffe4e5 80%, transparent); }
+[data-theme="light"] .drop-overlay.rejected :is(strong, .drop-icon) { color: var(--danger); }
+
+/* white slider knobs need an edge */
+[data-theme="light"] .listen-range::-webkit-slider-thumb { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 4px rgb(0 0 0 / 0.28); }
+[data-theme="light"] .listen-range::-moz-range-thumb { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 4px rgb(0 0 0 / 0.28); }
+/* call buttons sit on the pale glow */
+[data-theme="light"] .call-camera:not(.on, .live, .muted) { background: rgb(255 255 255 / 0.6); color: var(--text); box-shadow: 0 0 0 1px rgb(var(--ink) / 0.1); }
+[data-theme="light"] .call-camera:not(.on, .live, .muted):hover:not(:disabled) { background: #fff; }
+[data-theme="light"] .call-camera.on { background: var(--text); color: #fff; }

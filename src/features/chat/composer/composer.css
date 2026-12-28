@@ -1,7 +1,20 @@
 /* ------------------------------------------------------------- composer */
 
-.composer { border-top: 1px solid var(--border); padding: 10px 16px; position: relative; }
-.composer .row { display: flex; gap: 8px; align-items: flex-end; }
+/* one floating box: the message in the middle, the buttons built into it */
+.composer { padding: 2px var(--float-gap) var(--float-gap); position: relative; }
+.composer-box {
+  padding: 6px; background: var(--float); border: 1px solid var(--float-border); border-radius: var(--float-radius);
+  box-shadow: var(--float-shadow); transition: border-color var(--dur) var(--ease-out);
+}
+.composer-box:focus-within { border-color: color-mix(in oklab, var(--accent) 55%, var(--float-border)); }
+.composer .row { display: flex; gap: 2px; align-items: flex-end; }
+.composer-box .row .icon { border-color: transparent; border-radius: 10px; }
+.composer-box .row .icon:not(.primary, .recording) { background: none; }
+.composer-box .row .icon:not(.primary, .recording):hover:not(:disabled) { background: rgb(var(--ink) / 0.07); }
+/* Send: lights up once there's something to send */
+.composer-box .row .icon.primary { margin-left: 4px; }
+.composer-box .row .icon.primary:disabled { background: none; color: var(--muted); }
+.composer-box .fx-input, .composer-box .fx-input:focus-within { background: none; border-color: transparent; box-shadow: none; }
 .icon {
   padding: 0; width: 38px; height: 38px; flex: none;
   display: inline-grid; place-items: center; color: var(--muted);
@@ -13,11 +26,11 @@
 .icon.recording { background: var(--danger); border-color: var(--danger); animation: fx-pulse 1.2s ease-in-out infinite; }
 .picker {
   /* the message box's emoji button: the same panel as a message's Add Reaction */
-  position: absolute; bottom: calc(100% + 6px); left: 16px; max-width: calc(100% - 32px);
+  position: absolute; bottom: calc(100% + 6px); right: var(--float-gap); max-width: calc(100% - 2 * var(--float-gap));
   background: var(--menu); border: 1px solid var(--border); border-radius: 10px;
   padding: 8px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-  transform-origin: bottom left;
+  box-shadow: 0 12px 32px rgb(0 0 0 / calc(0.45 * var(--shade)));
+  transform-origin: bottom right;
   animation: fx-pop var(--dur) var(--ease-out) backwards;
 }
 .picker.closing { pointer-events: none; }

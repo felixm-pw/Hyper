@@ -17,7 +17,8 @@ import { ChannelList, ServerRail, VoiceBar } from "@/features/spaces/Servers";
 import AddServer from "@/features/spaces/AddServer";
 import NewChat from "@/features/chat/NewChat";
 import Conversation, { createMessageActions } from "./Conversation";
-import RoomList, { EmptyChats } from "@/features/chat/sidebar/RoomList";
+import DmSidebar from "@/features/chat/sidebar/DmSidebar";
+import { EmptyChats } from "@/features/chat/sidebar/RoomList";
 import Lobby from "@/features/spaces/Lobby";
 import Verification from "@/features/security/Verification";
 import RecoveryBanner from "@/features/security/RecoveryBanner";
@@ -338,7 +339,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   }
 
   // Developer tools: right-click a DM → "Test new message", to try the
-  // list's move animation and unread glow. Only changes the list here; the
+  // list's move animation and unread count. Only changes the list here; the
   // next real update from the server puts it back.
   function fakeNewMessage(id: string) {
     const room = rooms.find((r) => r.id === id);
@@ -536,7 +537,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
       <ServerRail
         servers={servers}
         active={openServer() ? server() : null}
-        dmUnread={rooms.reduce((n, r) => n + (r.unread ?? 0), 0)}
+        dmUnread={rooms.reduce((n, r) => n + (r.unread ?? 0), invites().length)}
         unreadOf={(s) =>
           (s.channels ?? []).reduce((n, id) => n + alertCount({ id, unread: unreads()[id], mentions: mentions()[id] }), 0)
         }
@@ -554,22 +555,23 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
           if (notificationsOpen() && !timeline.isOpening()) closeNotifications();
         }}
         onAddServer={() => setAddServer(true)}
-        onNewChat={() => setNewChat(true)}
-        notifications={{
-          open: notificationsOpen() && !settings(),
-          count: invites().length,
-          onToggle: () => (notificationsOpen() && !settings() ? closeNotifications() : openNotifications()),
-          menu: () => devMenu(),
-        }}
       />
       <aside class="sidebar">
         <div class="sidebar-body">
           <Show
             when={openServer()}
             fallback={
-              <RoomList
+              <DmSidebar
                 rooms={visibleChats(rooms)}
-                currentId={settings() ? undefined : current()?.id}
+                all={rooms}
+                onNewChat={() => setNewChat(true)}
+                invites={{
+                  open: notificationsOpen() && !settings(),
+                  count: invites().length,
+                  onToggle: () => (notificationsOpen() && !settings() ? closeNotifications() : openNotifications()),
+                  menu: () => devMenu(),
+                }}
+                currentId={settings() || notificationsOpen() ? undefined : current()?.id}
                 onSelect={open}
                 empty={
                   <Show when={roomsLoaded()} fallback={<p class="muted pad">Syncing your DMs…</p>}>
@@ -620,6 +622,9 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
             />
           </Show>
         </div>
+      </aside>
+      {/* a floating box under the rail and the sidebar: your call, the music, then you */}
+      <div class="sidebar-card">
         <VoiceBar
           onOpen={(w) => {
             selectServer(w.server.id);
@@ -644,7 +649,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
             </Show>
           }
         />
-      </aside>
+      </div>
 
       <main class="main" ref={mainEl}>
         <Show when={recovery() === "Incomplete" && deviceVerified() !== true && !verifyHidden()}>

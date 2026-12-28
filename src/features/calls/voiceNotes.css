@@ -4,7 +4,7 @@
 .composer-slot { position: relative; flex: 1; min-width: 0; display: flex; }
 .composer-slot.voice { overflow: hidden; }
 .composer-text {
-  flex: 1; min-width: 0; display: flex; gap: 8px; align-items: flex-end;
+  flex: 1; min-width: 0; display: flex; gap: 2px; align-items: flex-end;
   transition: transform 380ms var(--ease-out), opacity 260ms var(--ease-out);
 }
 .composer-text.away { transform: translateY(110%); opacity: 0; pointer-events: none; }

@@ -20,5 +20,5 @@
   transition: opacity var(--dur) var(--ease-out), background var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
 }
 .file-card-save .ri { width: 18px; height: 18px; }
-.file-card-save:hover { opacity: 1; color: var(--text); background: rgba(255, 255, 255, 0.08); }
+.file-card-save:hover { opacity: 1; color: var(--text); background: rgb(var(--ink) / 0.08); }
 .file-card .gh-head { padding-right: 28px; }

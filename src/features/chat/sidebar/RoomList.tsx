@@ -6,11 +6,12 @@
 // up (a new message), it fades out where it was, the rows it passes slide
 // down to make room, and it fades back in at its new place.
 
-import { createEffect, For, on, onCleanup, Show, untrack, type JSX } from "solid-js";
+import { createEffect, createMemo, For, on, onCleanup, Show, untrack, type JSX } from "solid-js";
 import type { Room } from "@/types";
 import { openContextMenu, type MenuItem } from "@/components/overlays/ContextMenu";
 import Icon from "@/components/icons/Icon";
 import { isMuted } from "@/features/notifications/notifyModes";
+import { askOnline, CHIPS, online } from "@/features/chat/sidebar/chips";
 import { duration, EASE, reducedMotion } from "@/motion";
 
 /** The whole reorder; the parts below are shares of it. */
@@ -148,6 +149,7 @@ export default function RoomList(props: {
   return (
     <nav
       class="room-list"
+      classList={{ chips: CHIPS }}
       ref={nav}
       onContextMenu={(e) => {
         if (props.listMenu && !(e.target as Element).closest("[data-room]")) openContextMenu(e, props.listMenu());
@@ -169,6 +171,8 @@ export default function RoomList(props: {
   );
 }
 
+const STATUS = { online: "Online", away: "Away", offline: "Offline" };
+
 function RoomRow(props: {
   room: Room;
   index: number;
@@ -177,6 +181,11 @@ function RoomRow(props: {
   onMenu?: (e: MouseEvent) => void;
 }) {
   const avatar = createAvatar(() => props.room);
+  const status = () => (props.room.group ? undefined : online(props.room.userId));
+  createEffect(() => !props.room.group && askOnline(props.room.userId));
+  const unread = () => props.room.unread ?? 0;
+  /** The last count there was: it keeps its number while it shrinks away. */
+  const count = createMemo<number>((last) => unread() || last, 0);
   const delay = `${Math.min(untrack(() => props.index) * 25, 300)}ms`;
   return (
     <button
@@ -184,8 +193,8 @@ function RoomRow(props: {
       data-room={props.room.id}
       classList={{
         active: props.active,
-        // muting only silences a chat: new messages still glow
-        unread: (props.room.unread ?? 0) > 0,
+        // muting only silences a chat: new messages still count
+        unread: unread() > 0,
         "notify-off": isMuted(props.room.id),
       }}
       style={{
@@ -201,11 +210,24 @@ function RoomRow(props: {
     >
       {/* blurred backdrop: the avatar itself, or a colour wash without one */}
       <Backdrop room={props.room} has={avatar.has()} />
-      <Avatar room={props.room} has={avatar.has()} onError={avatar.fail} />
+      <Show when={CHIPS} fallback={<Avatar room={props.room} has={avatar.has()} onError={avatar.fail} />}>
+        <span class="room-face" classList={{ known: !!status() }}>
+          <Avatar room={props.room} has={avatar.has()} onError={avatar.fail} />
+          <Show when={status()}>{(s) => <span class={`room-dot ${s()}`} role="img" aria-label={STATUS[s()]} title={STATUS[s()]} />}</Show>
+        </span>
+      </Show>
       <span class="room-name">{props.room.name}</span>
       <Show when={isMuted(props.room.id)}>
         <span class="room-muted" title="Muted"><Icon name="bellOff" /></span>
       </Show>
+      <span
+        class="room-unread"
+        classList={{ shown: unread() > 0 && !props.active }}
+        title={unread() ? `${unread()} unread ${unread() === 1 ? "message" : "messages"}` : undefined}
+        aria-hidden={!unread() || props.active}
+      >
+        {count() > 99 ? "99+" : count()}
+      </span>
     </button>
   );
 }

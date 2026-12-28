@@ -8,20 +8,20 @@
   position: relative; display: flex; align-items: center; gap: 12px;
   text-align: left; padding: 8px 10px; border-radius: 12px;
   overflow: hidden; isolation: isolate; /* keep the blur inside the row */
-  background: var(--panel-2); border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--panel-2); border: 1px solid rgb(var(--ink) / 0.06);
   animation: fx-slide-in var(--dur-slow) var(--ease-out) backwards;
   /* never squeezed by the list (which scrolls instead), and rows scrolled out
      of view aren't drawn, so hundreds of contacts stay smooth */
   flex: none;
   content-visibility: auto; contain-intrinsic-size: auto 48px;
 }
-.room:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.14); }
+.room:hover:not(:disabled) { border-color: rgb(var(--ink) / 0.14); }
 /* no browser focus ring on rows; keyboard focus gets a soft highlight instead */
 .room:focus { outline: none; }
-.room:focus-visible { border-color: rgba(255, 255, 255, 0.4); }
+.room:focus-visible { border-color: rgb(var(--ink) / 0.4); }
 .room-name {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); /* legible on any blur */
+  text-shadow: 0 1px 6px rgb(0 0 0 / calc(0.55 * var(--shade))); /* legible on any blur */
 }
 .room.active .room-name { font-weight: 600; }
 
@@ -49,17 +49,17 @@
 .room:hover .room-bg.solid { opacity: 0.5; }
 .room.active .room-bg.solid { opacity: 0.75; }
 
-/* unread messages: a white glow coming in from the right. Opening the chat
-   reads them, and the glow slides away out of the right edge. */
-.room::after {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(270deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.3) 12%, rgba(255, 255, 255, 0.08) 25%, transparent 38%);
-  /* hidden: pushed out past the right edge (the row clips it), and faded
-     only at the very end, so it reads as sliding away rather than fading */
-  opacity: 0; transform: translateX(100%);
-  transition: transform 520ms cubic-bezier(0.55, 0, 0.25, 1), opacity 520ms cubic-bezier(0.9, 0, 1, 1);
+/* unread messages: how many, in red at the right. Opening the chat reads them, and it shrinks away. */
+.room > .room-name { flex: 1; min-width: 0; }
+.room-unread {
+  flex: none; box-sizing: border-box; height: 20px; min-width: 0; max-width: 0; margin-left: -10px; padding: 0; border-radius: 10px; overflow: hidden;
+  display: grid; place-items: center; background: var(--danger); color: #fff; font-size: 11.5px; font-weight: 700;
+  line-height: 1; text-box: trim-both cap alphabetic; /* centred on the digits, not the line */
+  opacity: 0; transform: scale(0.3);
+  transition: transform var(--dur-slow) var(--ease-back), opacity var(--dur) var(--ease-out),
+    max-width var(--dur-slow) var(--ease-out), min-width var(--dur-slow) var(--ease-out), margin var(--dur-slow) var(--ease-out), padding var(--dur-slow) var(--ease-out);
 }
-.room.unread:not(.active)::after { opacity: 1; transform: none; }
+.room-unread.shown { min-width: 20px; max-width: 44px; margin-left: 0; padding: 0 6px; opacity: 1; transform: none; }
 
 /* a bright frame that glides over the active row */
 .room-indicator {
@@ -67,8 +67,8 @@
   border-radius: 12px; pointer-events: none; will-change: transform;
   border: 1.5px solid rgba(255, 255, 255, 0.6);
   box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.25),
-    0 6px 22px -6px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgb(0 0 0 / calc(0.25 * var(--shade))),
+    0 6px 22px -6px rgb(0 0 0 / calc(0.55 * var(--shade))),
     inset 0 0 14px rgba(255, 255, 255, 0.12);
   transition:
     transform var(--dur-slow) var(--ease-out),
@@ -81,11 +81,11 @@
   flex: none; width: 36px; height: 36px; border-radius: 10px; overflow: hidden;
   display: grid; place-items: center;
   background: var(--c); color: rgba(10, 10, 16, 0.78); font-weight: 700; font-size: 15px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 8px rgb(0 0 0 / calc(0.35 * var(--shade))), 0 0 0 1px rgb(var(--ink) / 0.1);
   transition: transform var(--dur) var(--ease-back);
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* A picture: no colour behind it (it showed through the anti-aliased rounded
    edge as a haze on dark pictures) and no light ring, just the shadow. */
-.avatar.pic { background: transparent; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.avatar.pic { background: transparent; box-shadow: 0 2px 8px rgb(0 0 0 / calc(0.35 * var(--shade))); }
 .room:hover .avatar { transform: scale(1.06); }

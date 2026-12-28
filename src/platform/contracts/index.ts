@@ -1,5 +1,5 @@
 import type { ClientApi, ClientEvents, EmojiPackApi } from "./client";
-export type { ClientApi, ClientEvents, EmojiPackApi, UnlistenFn } from "./client";
+export type { ClientApi, ClientEvents, EmojiPackApi, OnlineState, PresenceApi, UnlistenFn } from "./client";
 
 export interface SystemApi {
   openUrl(url: string): Promise<void>;
