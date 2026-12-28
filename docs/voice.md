@@ -2,7 +2,7 @@
 
 Settings → Voice & video → Voice clean-up. It applies to calls and voice notes, straight away, also in the middle of a call. It's about the microphone on this computer, so it doesn't follow your account.
 
-The order is: microphone (the browser removes the echo) → noise suppression → voice gate and volume levelling → your microphone volume → the call.
+The order is: microphone (the browser can remove the echo; off by default) → noise suppression → voice gate and volume levelling (off by default) → your microphone volume → the call.
 
 ## Noise suppression
 

@@ -33,8 +33,8 @@ export function onVoiceSettings(fn: () => void): () => void {
 export const voiceSettingsChanged = () => changed.forEach((fn) => fn());
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 export const [noiseMode, setNoiseModePref] = pref<NoiseMode>("hyper.audio.noise", "strong", (v): v is NoiseMode => ["strong", "standard", "off"].includes(v as string));
-export const [echoCancel, setEchoCancel] = pref("hyper.audio.echoCancel", true, isBool);
-export const [autoLevel, setAutoLevel] = pref("hyper.audio.autoLevel", true, isBool);
+export const [echoCancel, setEchoCancel] = pref("hyper.audio.echoCancel", false, isBool);
+export const [autoLevel, setAutoLevel] = pref("hyper.audio.autoLevel", false, isBool);
 export const [sensitivity, setSensitivity] = pref<Sensitivity>("hyper.audio.sensitivity", "auto", (v): v is Sensitivity => v === "auto" || (typeof v === "number" && v >= -80 && v <= 0));
 
 /** Why Strong isn't running although it's chosen, if it isn't (until you choose again). */

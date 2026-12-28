@@ -318,7 +318,7 @@ export default function AudioSettings() {
         <label class="settings-toggle">
           <span>
             <span>Remove echo</span>
-            <span class="settings-item-hint">Keeps your speakers out of your microphone. You can turn it off with headphones.</span>
+            <span class="settings-item-hint">Keeps your speakers out of your microphone. Turn it on if you use speakers, not headphones.</span>
           </span>
           <input type="checkbox" role="switch" checked={echoCancel()} onChange={(e) => setEchoCancel(e.currentTarget.checked)} />
         </label>
