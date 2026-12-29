@@ -6,7 +6,7 @@ import { createInvites } from "@/features/notifications/invites";
 import { createRoomDrafts } from "@/features/chat/composer/roomDrafts";
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { openUrl, api, emojiPacks, events } from "@/platform";
+import { openUrl, api, emojiPacks, events, system } from "@/platform";
 import { errorText } from "@/utils/errorText";
 import type { Emoji, Profile, RecoveryState, SyncState, Room, Session, Server, Channel, Category as ChannelCategory, UserPreview, Invite } from "@/types";
 import Notifications from "@/features/notifications/Notifications";
@@ -40,6 +40,7 @@ import { ContextMenuHost, type MenuItem } from "@/components/overlays/ContextMen
 import { hiddenCount, hideChat, unhideAll, unhideChat, unhideMenuItem, visibleChats } from "@/features/chat/sidebar/hiddenChats";
 import { forgetSyncTimes, startSettingsSync } from "@/features/settings/settingsSync";
 import { onEscapeBack, slideIn, snapshot } from "@/motion/paneSwap";
+import { goBack, phone, showFront, showing } from "@/app/phone";
 import { inServer, landingChannel, lastDm, rememberChannel, rememberDm } from "@/features/spaces/landing";
 import { Face, RoomHeader } from "@/features/chat/sidebar/RoomFace";
 import MediaPanel from "@/features/media/MediaPanel";
@@ -121,12 +122,13 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   // "unreads" / "mentions". Muted ones never sound.
   const [readersEpoch, setReadersEpoch] = createSignal(0);
   onCleanup(followNotifyModes());
+  onCleanup(goBack); // signed out from a page: the next sign-in starts at the lists
   onCleanup(setMediaErrorHandler(setError));
   // Your settings follow your account (settingsSync.ts).
   onCleanup(startSettingsSync());
-  onCleanup(followListening(matrixBackend));
+  if (!phone()) onCleanup(followListening(matrixBackend)); // calls and music are for computers
   const lookingAt = (id: string) =>
-    id === current()?.id && !settings() && !lobby() && !notificationsOpen() && document.hasFocus() && document.visibilityState === "visible";
+    id === current()?.id && showing() && !settings() && !lobby() && !notificationsOpen() && document.hasFocus() && document.visibilityState === "visible";
   const sounds = (id: string, unreadGrew: boolean, mentionGrew: boolean) =>
     !isMuted(id) && (notifyMode(id) === "mentions" ? mentionGrew : unreadGrew) && !lookingAt(id);
   // Until the first list arrives the DM list says "Syncing"; after that, empty means empty.
@@ -158,7 +160,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   const offSync = events.syncState(setSyncState);
   // Who else is typing in the open chat.
   // Voice calls in your chats: incoming ones ring; errors show like others.
-  onCleanup(followCalls((roomId) => rooms.some((r) => r.id === roomId)));
+  if (!phone()) onCleanup(followCalls((roomId) => rooms.some((r) => r.id === roomId)));
   onCallError(setError);
   setUploadHomeserver(props.session.homeserver);
   const callerRoom = () => {
@@ -200,6 +202,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   // The open server's Lobby, over the chat (Lobby.tsx).
   const [lobby, setLobby] = createSignal(false);
   function openLobby() {
+    showFront();
     if (lobby() && !settings()) return;
     snapshot(mainEl);
     if (settings()) setSettings(null);
@@ -209,6 +212,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   }
   // The Notifications page (the rail's bell), over the chat like the Lobby.
   function openNotifications() {
+    showFront();
     if (notificationsOpen() && !settings()) return;
     snapshot(mainEl);
     if (settings()) setSettings(null);
@@ -251,22 +255,23 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   );
   // A system notification was clicked: open its chat (a DM or group, or a
   // server channel, found through the servers you are in).
-  onCleanup(
-    onNotificationClick(async (roomId) => {
-      const chat = rooms.find((r) => r.id === roomId);
-      if (chat) {
-        selectServer(null);
-        return void open(chat);
-      }
-      for (const s of servers) {
-        const cats = await api.spaceChannels(s.id).catch(() => [] as ChannelCategory[]);
-        const ch = cats.flatMap((c) => c.channels).find((c) => c.id === roomId);
-        if (!ch) continue;
-        selectServer(s.id);
-        return void open({ id: ch.id, name: ch.name, avatar: s.avatar, channel: ch.kind });
-      }
-    }),
-  );
+  const openFromNotification = async (roomId: string) => {
+    if (invites().some((i) => i.roomId === roomId)) return openNotifications();
+    const chat = rooms.find((r) => r.id === roomId);
+    if (chat) {
+      selectServer(null);
+      return void open(chat);
+    }
+    for (const s of servers) {
+      const cats = await api.spaceChannels(s.id).catch(() => [] as ChannelCategory[]);
+      const ch = cats.flatMap((c) => c.channels).find((c) => c.id === roomId);
+      if (!ch) continue;
+      selectServer(s.id);
+      return void open({ id: ch.id, name: ch.name, avatar: s.avatar, channel: ch.kind });
+    }
+  };
+  onCleanup(onNotificationClick(openFromNotification));
+  onCleanup(system.push?.onOpen(openFromNotification) ?? (() => {}));
 
   // Picking a server on the rail opens a channel in it (the last text channel
   // you were in, else the first) once its channels are in; picking DMs opens
@@ -285,6 +290,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   function goTo(id: string | null) {
     if (id !== server()) setLobby(false);
     selectServer(id);
+    if (phone()) return void (landOn = null); // its channels are the screen: you pick one
     if (id) {
       landOn = id;
       const list = categories();
@@ -416,7 +422,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
     // A voice channel: the first click connects you (Discord style); clicking
     // it again, once you're in it, opens its chat. Busy in a one-to-one call:
     // just open it.
-    if (ch.kind === "voice" && s && !inCall(ch.id) && !(activeCall() && !activeCall()!.voice)) {
+    if (ch.kind === "voice" && !phone() && s && !inCall(ch.id) && !(activeCall() && !activeCall()!.voice)) {
       return void joinVoice(ch.id, { server: s, channel: ch });
     }
     await open({ id: ch.id, name: ch.name, avatar: s?.avatar, channel: ch.kind });
@@ -424,7 +430,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
 
   const receipts = createReadReceipts({
     current, rooms, items, readersEpoch,
-    visible: () => !settings() && !lobby() && !notificationsOpen() && sticky.stuck,
+    visible: () => showing() && !settings() && !lobby() && !notificationsOpen() && sticky.stuck,
   });
 
   onMount(async () => {
@@ -445,6 +451,19 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
     setDeviceVerified(verified);
     setRecovery(backup);
   }
+
+  // On a phone, back at the lists: once it has slid away, whatever was over the
+  // chat closes. The chat itself stays, so coming back to it is instant.
+  createEffect(on(showing, (on) => {
+    if (!phone()) return;
+    if (on) return queueMicrotask(receipts.markRead);
+    const t = setTimeout(() => {
+      setLobby(false);
+      setNotificationsOpen(false);
+      closePanels();
+    }, 400);
+    onCleanup(() => clearTimeout(t));
+  }, { defer: true }));
 
   // Settings: the panel slides over the chat side like a chat does, and
   // closing slides whatever was there (chat or welcome) back over it.
@@ -467,6 +486,11 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   // Esc: close settings, or slide the welcome screen back in over the chat.
   let leaving = false;
   onEscapeBack(() => {
+    if (phone()) {
+      if (showing()) goBack();
+      else closeSettings();
+      return true;
+    }
     if (settings()) return closeSettings();
     // The Lobby goes to the welcome screen too, like a chat does (it slides off as one).
     if (lobby()) {
@@ -503,6 +527,10 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   }
 
   async function open(room: Room) {
+    if (current()?.id === room.id) {
+      showFront();
+      setRoomStore((r) => r.id === room.id && !!r.unread, "unread", 0);
+    }
     if (lobby() && current()?.id === room.id && !settings()) return closeLobby(); // the chat under it
     if (notificationsOpen() && current()?.id === room.id && !settings()) return closeNotifications();
     unhideChat(room.id); // opened again (New chat, a call): back in the list
@@ -523,6 +551,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
       actions.reset();
       closePanels();
       setTyping([]);
+      showFront();
     });
   }
 
@@ -533,7 +562,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   }
 
   return (
-    <div class="chat">
+    <div class="chat" classList={{ front: phone() && showing() }}>
       <ServerRail
         servers={servers}
         active={openServer() ? server() : null}
@@ -566,12 +595,12 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                 all={rooms}
                 onNewChat={() => setNewChat(true)}
                 invites={{
-                  open: notificationsOpen() && !settings(),
+                  open: !phone() && notificationsOpen() && !settings(),
                   count: invites().length,
-                  onToggle: () => (notificationsOpen() && !settings() ? closeNotifications() : openNotifications()),
+                  onToggle: () => (!phone() && notificationsOpen() && !settings() ? closeNotifications() : openNotifications()),
                   menu: () => devMenu(),
                 }}
-                currentId={settings() || notificationsOpen() ? undefined : current()?.id}
+                currentId={phone() || settings() || notificationsOpen() ? undefined : current()?.id}
                 onSelect={open}
                 empty={
                   <Show when={roomsLoaded()} fallback={<p class="muted pad">Syncing your DMs…</p>}>
@@ -595,15 +624,15 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                 error={channelError()}
                 unreads={unreads()}
                 mentions={mentions()}
-                currentId={settings() ? undefined : current()?.id}
+                currentId={phone() || settings() ? undefined : current()?.id}
                 me={meRoom()}
                 people={api.roomPeople}
                 onSelect={(ch) => void openChannel(ch)}
-                lobbyOpen={lobby() && !settings()}
-                onLobby={() => (lobby() && !settings() ? closeLobby() : openLobby())}
+                lobbyOpen={!phone() && lobby() && !settings()}
+                onLobby={() => (!phone() && lobby() && !settings() ? closeLobby() : openLobby())}
                 settingsOpen={serverSetOpen()}
                 onSettings={
-                  canManage()
+                  canManage() && !phone() // its pane opens beside a channel
                     ? () => {
                         setServerSetOpen(!serverSetOpen());
                         if (serverSetOpen()) setServerSetShown(true);
@@ -616,8 +645,11 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
           <Show when={menuShown()}>
             <SettingsMenu
               open={settings() !== null}
-              active={settings()}
-              onSelect={openSettings}
+              active={phone() ? null : settings()}
+              onSelect={(cat) => {
+                openSettings(cat);
+                showFront();
+              }}
               onGone={() => setMenuShown(false)}
             />
           </Show>
@@ -734,7 +766,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                 typing={typing()}
                 actions={<>
                   {/* DMs call; voice channels connect; text channels don't ring a whole server */}
-                  <Show when={room.channel !== "text"}>
+                  <Show when={room.channel !== "text" && !phone()}>
                     <CallButton roomId={room.id} voice={room.channel === "voice"} />
                   </Show>
                   <button class="icon glass" title="Search messages" aria-label="Search messages"
@@ -744,7 +776,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                     }}>
                     <Icon name="search" />
                   </button>
-                  <ListenButton roomId={room.id} name={room.name} />
+                  <Show when={!phone()}><ListenButton roomId={room.id} name={room.name} /></Show>
                   <button class="icon glass" title="Media" data-media-toggle aria-pressed={mediaOpen()} onClick={() => {
                     setMediaOpen(!mediaOpen());
                     if (mediaOpen()) setMediaShown(true);

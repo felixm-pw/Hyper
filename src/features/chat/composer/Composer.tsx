@@ -8,6 +8,7 @@ import { gameText, runCommand } from "@/features/games/games";
 import FxTextarea, { type FxHandle } from "@/components/controls/FxTextarea";
 import { pasteCode, typingCode } from "@/features/chat/composer/codeInput";
 import { preview } from "@/utils/markdown";
+import { phone } from "@/app/phone";
 import Icon from "@/components/icons/Icon";
 import ComposerPicker from "@/features/stickers/ComposerPicker";
 import { createEmojiAutocomplete } from "@/features/chat/composer/EmojiAutocomplete";
@@ -201,7 +202,7 @@ export default function Composer(props: {
     const after = text().slice(end);
     setText(text().slice(0, start) + code + (after.startsWith(" ") ? "" : " ") + after);
     setPicker(false);
-    input.focus();
+    if (!phone()) input.focus(); // there it would bring the keyboard up
     input.selectionStart = input.selectionEnd = start + code.length + 1;
   }
 
@@ -328,7 +329,7 @@ export default function Composer(props: {
 
       {files.tray()}
 
-      <div class="row">
+      <div class="row" classList={{ typed: !voiceOn() && (!!text().trim() || pending().length > 0) }}>
         <div class="composer-slot" classList={{ voice: voiceShown() }}>
         <div class="composer-text" classList={{ away: voiceOn() }} inert={voiceOn() || undefined}>
         <button class="icon" title={attachTitle()} aria-label="Attach files" onClick={() => fileInput.click()}>
@@ -356,7 +357,7 @@ export default function Composer(props: {
             plainPaste = e.shiftKey;
             if (suggest.onKeyDown(e)) return;
             if (e.key === "Enter" && !e.shiftKey) {
-              if (typingCode(input)) return; // a new line in the ``` block
+              if (phone() || typingCode(input)) return; // a new line; on a phone the button sends. Or a new line in the ``` block
               e.preventDefault();
               send();
             } else if (e.key === "Escape" && props.replyTo) {

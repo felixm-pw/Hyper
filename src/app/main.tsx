@@ -1,5 +1,6 @@
 import { soundContext } from "@/features/calls/audio";
 import { render } from "solid-js/web";
+import "@/app/phone"; // one screen at a time on a phone, before anything draws
 import App from "@/app/App";
 import { devToolsPref } from "@/features/settings/prefs";
 import "@/styles/global.css";

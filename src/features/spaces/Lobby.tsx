@@ -3,6 +3,7 @@
 // "Lobby" row at the top of the channel list; join a channel here and it
 // shows up in the sidebar.
 
+import PhoneBack from "@/app/PhoneBack";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Category, Channel, Server } from "@/types";
 import Icon from "@/components/icons/Icon";
@@ -54,6 +55,7 @@ export default function Lobby(props: {
   return (
     <div class="lobby">
       <header class="lobby-head">
+        <PhoneBack />
         <span class="lobby-head-icon"><Icon name="flag" /></span>
         <div class="lobby-head-text">
           <h2>Lobby</h2>

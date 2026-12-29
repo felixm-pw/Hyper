@@ -19,7 +19,10 @@ export default defineConfig(({ mode }) => ({
     mode === "web" && {
       name: "hyper-manifest",
       transformIndexHtml() {
-        return [{ tag: "link", attrs: { rel: "manifest", href: "/manifest.webmanifest" }, injectTo: "head" }];
+        return [
+          { tag: "link", attrs: { rel: "manifest", href: "/manifest.webmanifest" }, injectTo: "head" },
+          { tag: "link", attrs: { rel: "apple-touch-icon", href: "/icon-square.png" }, injectTo: "head" },
+        ];
       },
     },
   ],

@@ -1,6 +1,7 @@
 import { EventType, NotificationCountType, Preset, RoomType, type Room } from "matrix-js-sdk";
 import type { ClientApi } from "../contracts";
 import { client } from "./session";
+import { unreadCount } from "./pushRules";
 import { cachedImage, loadImage, download, upload } from "./media";
 import { room } from "./timeline";
 
@@ -33,7 +34,7 @@ function avatar(r: Room) {
   return cachedImage(uri, updateAvatars);
 }
 const counts = (r: Room) => ({
-  unread: r.getUnreadNotificationCount(),
+  unread: unreadCount(client(), r),
   mentions: r.getUnreadNotificationCount(NotificationCountType.Highlight),
 });
 async function profile(userId: string) {
@@ -98,7 +99,10 @@ export const rooms = {
         .map(async (r) => {
           const channels = children(r);
           const unread = channels.reduce(
-            (n, id) => n + (client().getRoom(id)?.getUnreadNotificationCount() ?? 0),
+            (n, id) => {
+              const channel = client().getRoom(id);
+              return n + (channel ? unreadCount(client(), channel) : 0);
+            },
             0,
           );
           return { id: r.roomId, name: r.name, avatar: avatar(r), unread, channels };
@@ -123,7 +127,7 @@ export const rooms = {
               kind: voice ? ("voice" as const) : ("text" as const),
               topic: r.topic,
               joined: local?.getMyMembership() === "join",
-              unread: local?.getUnreadNotificationCount() ?? 0,
+              unread: local ? unreadCount(client(), local) : 0,
               members: r.num_joined_members,
               via:
                 room(id).currentState.getStateEvents(EventType.SpaceChild, r.room_id)?.getContent().via ?? [],

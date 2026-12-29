@@ -89,6 +89,8 @@ export async function logout(remote = true) {
   active = undefined;
   c.stopClient();
   c.removeAllListeners();
+  // A phone's notifications stop with the session (the server forgets the rest).
+  void navigator.serviceWorker?.getRegistration().then((r) => r?.pushManager?.getSubscription()).then((s) => s?.unsubscribe()).catch(() => {});
   await clear(store);
   for (const name of Object.keys(localStorage))
     if (name.startsWith("hyper.") || name.startsWith("hyperchat.")) localStorage.removeItem(name);

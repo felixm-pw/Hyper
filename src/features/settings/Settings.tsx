@@ -1,3 +1,4 @@
+import PhoneBack from "@/app/PhoneBack";
 import { VerifyDialog } from "@/features/security/RecoveryBanner";
 // Your corner of the sidebar (avatar, name, settings button) and the
 // settings UI: a category menu that slides down over the contact list, and
@@ -14,6 +15,7 @@ import type { Profile, RecoveryState, Room } from "@/types";
 import AudioSettings, { NotificationSettings } from "@/features/calls/AudioSettings";
 import { deafenedNow, setDeafened, setMicMuted, silenced } from "@/features/calls/call";
 import EmojiSettings from "@/features/emoji/EmojiSettings";
+import { phone } from "@/app/phone";
 import Icon, { type IconName } from "@/components/icons/Icon";
 import { duration, EASE, play, reducedMotion } from "@/motion";
 import {
@@ -226,7 +228,7 @@ export function SettingsMenu(props: {
   return (
     <div class="settings-menu" ref={el} role="menu">
       <p class="settings-menu-title">Settings</p>
-      <For each={CATEGORIES}>
+      <For each={CATEGORIES.filter((c) => !phone() || c.key !== "audio") /* no calls on a phone */}>
         {(c, i) => (
           <button
             class="settings-item"
@@ -273,6 +275,7 @@ export function SettingsPanel(props: {
   return (
     <div class="settings-view">
       <header class="settings-head">
+        <PhoneBack />
         <span class="settings-head-icon"><Icon name={meta().icon} /></span>
         <h2>{meta().label}</h2>
       </header>

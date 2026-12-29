@@ -5,6 +5,7 @@ import { errorText } from "@/utils/errorText";
 import Icon from "@/components/icons/Icon";
 import SearchPanel from "./SearchPanel";
 import { reducedMotion } from "@/motion";
+import { phone } from "@/app/phone";
 import Composer from "./composer/Composer";
 import Message, { continues, DayDivider, startsDay } from "./messages/Message";
 import type { createRoomDrafts } from "./composer/roomDrafts";
@@ -136,7 +137,7 @@ export default function Conversation(props: ConversationProps) {
                   editing={editing()?.id === item.id}
                   onEditDone={(it, text) => {
                     setEditing(null);
-                    focusComposer?.();
+                    if (!phone()) focusComposer?.();
                     if (text === null || !it.target) return;
                     const body = text.trim();
                     if (!body) {

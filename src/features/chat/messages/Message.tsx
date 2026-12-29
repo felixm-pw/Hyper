@@ -1,3 +1,5 @@
+import { Face } from "@/features/chat/sidebar/RoomFace";
+import { phone } from "@/app/phone";
 import { preview, render, type Part } from "@/utils/markdown";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { duration, EASE, play } from "@/motion";
@@ -57,6 +59,8 @@ function fitTimeColumn() {
 
 export function continues(prev: Item | undefined, item: Item | undefined): boolean {
   if (!prev || !item || prev.sender !== item.sender) return false;
+  // On a phone, like Discord: one name and picture for a run of messages. A reply starts a new one.
+  if (phone()) return !item.replyTo && item.ts - prev.ts < 7 * 60_000 && !startsDay(prev, item);
   const minute = (ts: number) => Math.floor(ts / 60_000);
   return minute(prev.ts) === minute(item.ts);
 }
@@ -472,6 +476,11 @@ export default function Message(props: {
           </Show>
         </div>
       </Show>
+      <Show when={phone() && !props.grouped}>
+        <span class="msg-face">
+          <Face room={{ id: props.item.sender, userId: props.item.sender, name: props.item.senderName ?? props.item.sender, avatar: props.avatarOf?.(props.item.sender) ?? props.item.senderAvatar ?? null }} />
+        </span>
+      </Show>
     </div>
   );
 }
@@ -525,7 +534,7 @@ function EditBox(props: { body: string; caption?: boolean; onDone: (text: string
         onPaste={(e) => pasteCode(e, box)}
         onKeyDown={(e) => {
           if (e.isComposing) return;
-          if (e.key === "Enter" && !e.shiftKey && !typingCode(box)) {
+          if (e.key === "Enter" && !e.shiftKey && !phone() && !typingCode(box)) {
             e.preventDefault();
             finish(box.value);
           } else if (e.key === "Escape") {
@@ -536,8 +545,8 @@ function EditBox(props: { body: string; caption?: boolean; onDone: (text: string
       />
       </div>
       <div class="edit-hint">
-        Esc to <button class="link" onMouseDown={(e) => e.preventDefault()} onClick={() => finish(null)}>cancel</button>
-        {" · "}Enter to <button class="link" onMouseDown={(e) => e.preventDefault()} onClick={() => finish(box.value)}>{empty() && !props.caption ? "delete" : "save"}</button>
+        {phone() ? "" : "Esc to "}<button class="link" onMouseDown={(e) => e.preventDefault()} onClick={() => finish(null)}>{phone() ? "Cancel" : "cancel"}</button>
+        {phone() ? "" : " · Enter to "}<button class="link" onMouseDown={(e) => e.preventDefault()} onClick={() => finish(box.value)}>{empty() && !props.caption ? (phone() ? "Delete" : "delete") : phone() ? "Save" : "save"}</button>
       </div>
     </div>
   );

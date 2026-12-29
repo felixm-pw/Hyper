@@ -12,8 +12,12 @@
 import { firstRowAfter } from "./layout";
 import { onCleanup } from "solid-js";
 import { EASE } from "./easing";
-import { reducedMotion } from "./accessibility";
+import { reducedMotion as reduced } from "./accessibility";
+import { phone } from "@/app/phone";
 import { duration } from "./timing";
+
+// On a phone the whole page slides instead (phone.css).
+const reducedMotion = () => reduced() || phone();
 
 let ghost: HTMLElement | null = null;
 

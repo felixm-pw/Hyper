@@ -19,6 +19,7 @@ import { errorText } from "@/utils/errorText";
 import type { NotifyMode } from "@/types";
 import { closeContextMenu, type MenuItem } from "@/components/overlays/ContextMenu";
 import Icon from "@/components/icons/Icon";
+import { phone } from "@/app/phone";
 import { saveSetting, synced } from "@/features/settings/settingsSync";
 
 const [modes, setModes] = createSignal<Record<string, NotifyMode>>({});
@@ -210,8 +211,8 @@ function NotifyMenu(props: { id: string; onError?: (m: string) => void }) {
           return (
             <div
               class="notify-row"
-              onPointerEnter={() => show(isMute)}
-              onPointerLeave={() => isMute && show(false)}
+              onPointerEnter={(e) => e.pointerType !== "touch" && show(isMute)}
+              onPointerLeave={(e) => e.pointerType !== "touch" && isMute && show(false)}
             >
               <button
                 class="context-item notify-option"
@@ -219,7 +220,8 @@ function NotifyMenu(props: { id: string; onError?: (m: string) => void }) {
                 role="menuitemradio"
                 aria-checked={on()}
                 aria-haspopup={isMute ? "menu" : undefined}
-                onClick={() => done(() => choose(props.id, o.mode, props.onError))}
+                // no hovering on a phone: Mute asks for how long first
+                onClick={() => (isMute && phone() ? show(true) : done(() => choose(props.id, o.mode, props.onError)))}
               >
                 <span class="notify-option-text">
                   <span>{o.label}</span>

@@ -12,6 +12,7 @@
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 import Icon, { type IconName } from "@/components/icons/Icon";
+import { phone } from "@/app/phone";
 import { duration, reducedMotion } from "@/motion";
 
 export type MenuItem = {
@@ -62,7 +63,13 @@ export function closeContextMenu() {
 
 export function ContextMenuHost() {
   const onDown = (e: Event) => {
-    if (menu() && !(e.target as Element).closest?.(".context-menu")) closeContextMenu();
+    if (!menu() || (e.target as Element).closest?.(".context-menu")) return;
+    closeContextMenu();
+    if (!phone()) return;
+    // The page is dimmed behind the sheet: that tap only closes it.
+    const swallow = (c: Event) => { c.preventDefault(); c.stopImmediatePropagation(); };
+    window.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", swallow, true), 500);
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && menu()) {
@@ -161,7 +168,7 @@ export function ContextMenuHost() {
                   role="menuitem"
                   aria-haspopup={item.submenu ? "menu" : undefined}
                   aria-expanded={item.submenu ? flyout()?.item === item : undefined}
-                  onPointerEnter={(e) => setFlyout(item.submenu ? { item, el: e.currentTarget } : null)}
+                  onPointerEnter={(e) => e.pointerType !== "touch" && setFlyout(item.submenu ? { item, el: e.currentTarget } : null)}
                   onClick={(e) => pick(item, e.currentTarget)}
                 >
                   <Show when={item.icon}>

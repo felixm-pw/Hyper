@@ -1,6 +1,7 @@
 // A contact's "face": their rounded-square avatar plus the blurred glow made
 // from it. Shared by the sidebar rows and the chat header so they match.
 
+import PhoneBack from "@/app/PhoneBack";
 import { createEffect, createSignal, Show, type JSX } from "solid-js";
 import type { Room } from "@/types";
 import { accentFromId } from "@/styles/accent";
@@ -64,6 +65,7 @@ export function RoomHeader(props: { room: Room; actions?: JSX.Element; typing?: 
   return (
     <header class="room-header" style={{ "--c": fallbackColor(props.room) }}>
       <Backdrop room={props.room} has={avatar.has()} />
+      <PhoneBack />
       <Avatar room={props.room} has={avatar.has()} onError={avatar.fail} />
       <span class="room-name">
         <span class="room-name-text">{props.room.name}</span>

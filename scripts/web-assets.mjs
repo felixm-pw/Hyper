@@ -5,8 +5,10 @@ const dir = "dist-web/";
 // Strong noise suppression (23 MB) is only fetched by those who use it: not kept for offline.
 const skip = /^(404\.html|df_bg-.*|DeepFilterNet3_onnx.*|deepfilternet-worklet-processor-.*)$/;
 const assets = (await readdir(dir + "assets")).filter((file) => !skip.test(file)).sort().map((file) => "/assets/" + encodeURIComponent(file));
+// Both drawn from app-icon.svg. Phones round the corners themselves, so theirs is square.
 await copyFile("app-icon.png", dir + "icon.png");
-const files = ["/", "/manifest.webmanifest", "/icon.png", ...assets];
+await copyFile("app-icon-square.png", dir + "icon-square.png");
+const files = ["/", "/manifest.webmanifest", "/icon.png", "/icon-square.png", ...assets];
 const code = await readFile("scripts/worker.js", "utf8");
 const version = createHash("sha256")
   .update(code)
@@ -15,6 +17,7 @@ const version = createHash("sha256")
   .update(await readFile(dir + "_headers"))
   .update(await readFile(dir + "manifest.webmanifest"))
   .update(await readFile(dir + "icon.png"))
+  .update(await readFile(dir + "icon-square.png"))
   .digest("hex")
   .slice(0, 16);
 await writeFile(

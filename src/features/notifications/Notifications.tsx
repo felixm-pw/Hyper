@@ -2,6 +2,7 @@
 // into the main pane like a chat (paneSwap.ts; Esc goes back, as from a chat).
 // It holds your invites (to chats and servers), each with Accept and Decline.
 
+import PhoneBack from "@/app/PhoneBack";
 import { createSignal, For, Show } from "solid-js";
 import { errorText } from "@/utils/errorText";
 import type { Invite, Room } from "@/types";
@@ -29,6 +30,7 @@ export default function Notifications(props: {
   return (
     <div class="settings-view notifications-page">
       <header class="settings-head">
+        <PhoneBack />
         <span class="settings-head-icon"><Icon name="mail" /></span>
         <h2>Invites</h2>
         <Show when={props.invites.length > 0}>

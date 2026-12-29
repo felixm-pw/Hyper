@@ -9,8 +9,10 @@
 //   - deleted characters are cloned as "ghosts" that fall away and fade
 //   - the caret is our own element that glides between positions
 //   - launch() sends the whole line up and away (used when sending)
+// On a phone it's a plain text box: its own text and caret, nothing animated.
 
 import { createEffect, createSignal, For, onCleanup } from "solid-js";
+import { phone } from "@/app/phone";
 import { duration, stagger, EASE, reducedMotion } from "@/motion";
 
 type Glyph = { id: number; ch: string; enter: boolean };
@@ -49,6 +51,18 @@ export default function FxTextarea(props: {
   let skipNextDrop = false;
   let caretPlaced = false;
 
+  // Browsers without `field-sizing: content` (older Safari) don't grow the box
+  // with its text: give it its height. The stylesheet still sets the limits.
+  if (!CSS.supports("field-sizing", "content")) {
+    createEffect(() => {
+      void props.value;
+      queueMicrotask(() => {
+        ta.style.height = "auto";
+        ta.style.height = `${ta.scrollHeight}px`;
+      });
+    });
+  }
+
   // ------------------------------------------------------------ text diff
 
   function sync(next: string) {
@@ -67,7 +81,7 @@ export default function FxTextarea(props: {
       old[old.length - 1 - s].ch === chars[chars.length - 1 - s]
     ) s++;
 
-    const motion = !reducedMotion();
+    const motion = !reducedMotion() && !phone();
     const removed = old.slice(p, old.length - s);
     if (motion && removed.length && !skipNextDrop) drop(removed);
     skipNextDrop = false;
@@ -83,7 +97,7 @@ export default function FxTextarea(props: {
     scheduleCaret();
   }
 
-  createEffect(() => sync(props.value));
+  createEffect(() => sync(phone() ? "" : props.value)); // the mirror stays empty on a phone
 
   // ----------------------------------------------------------- animations
 
@@ -169,6 +183,7 @@ export default function FxTextarea(props: {
   }
 
   function placeCaret() {
+    if (phone()) return;
     // Follow the textarea's scroll. Its own scroll event can come before the
     // new line exists here, which caps the mirror short: past the box's full
     // height, new lines were drawn below it, out of sight.

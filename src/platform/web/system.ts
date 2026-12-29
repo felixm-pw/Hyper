@@ -1,6 +1,8 @@
 import type { SystemApi } from "../contracts";
+import { push, pushOn } from "./push";
 let clicked: ((id: string) => void) | undefined;
 export const system: SystemApi = {
+  push,
   async openUrl(raw) {
     let url: URL;
     try {
@@ -23,6 +25,7 @@ export const system: SystemApi = {
     return Notification.permission === "granted";
   },
   async notify(title, body, id) {
+    if (pushOn()) return; // the same message comes through the relay
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     try {
       const notification = new Notification(title, { body, silent: true });

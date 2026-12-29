@@ -18,7 +18,8 @@ import {
 import { CryptoEvent } from "matrix-js-sdk/lib/crypto-api";
 import { get, set, keys } from "idb-keyval";
 import type { ClientApi, EmojiPackApi } from "../contracts";
-import type { NotifyMode } from "@/types";
+import { emitModes, moveModes, setMode, unreadCount } from "./pushRules";
+import { pushStart, pushUpdate } from "./push";
 import { sessions, store, client, logout, isActive } from "./session";
 import { security, watch, refreshRecovery } from "./security";
 import { rooms, joined, channelIds, onAvatar } from "./rooms";
@@ -32,6 +33,7 @@ export const openUrl = system.openUrl;
 function bind(c: MatrixClient) {
   bindCalls(c);
   bindListen(c);
+  let ready = false; // mutes are on the account and the first sync is in
   let timer = 0,
     revision = 0;
   function update() {
@@ -42,10 +44,8 @@ function bind(c: MatrixClient) {
       if (!isActive(c)) return;
       const ids = channelIds();
       const all = joined().filter((r) => ids.has(r.roomId));
-      const modes = await get("modes", store);
-      if (seq !== revision || !isActive(c)) return;
-      emit("notifyModes", modes ?? {});
-      emit("unreads", Object.fromEntries(all.map((r) => [r.roomId, r.getUnreadNotificationCount()])));
+      emitModes(c);
+      emit("unreads", Object.fromEntries(all.map((r) => [r.roomId, unreadCount(c, r)])));
       emit(
         "mentions",
         Object.fromEntries(
@@ -61,6 +61,7 @@ function bind(c: MatrixClient) {
       emit("rooms", list);
       emit("spaces", spaces);
       emit("invites", invites);
+      if (ready) pushUpdate(c);
     }, 80);
   }
   onAvatar(update);
@@ -80,11 +81,18 @@ function bind(c: MatrixClient) {
       retryFailedMedia();
       refresh();
     }
+    if (state === "PREPARED" && !ready)
+      void moveModes(c).finally(() => {
+        ready = true;
+        update();
+        void pushStart(c);
+      });
     if (state === "PREPARED" || (state === "SYNCING" && prev !== "SYNCING")) {
       refreshRecovery();
     }
   });
   c.on(ClientEvent.AccountData, (event) => {
+    if (event.getType() === EventType.PushRules) update();
     if (["m.secret_storage.default_key", "m.megolm_backup.v1"].includes(event.getType())) refreshRecovery();
   });
   c.on(CryptoEvent.KeyBackupDecryptionKeyCached, refreshRecovery);
@@ -139,13 +147,9 @@ export const api: ClientApi = {
     if (client().getUserId() === u) await set(["draft", u, id], text, store);
   },
   async setNotifyMode(id, mode) {
-    const owner = client();
-    const modes: Record<string, NotifyMode> = (await get("modes", store)) ?? {};
-    if (!isActive(owner)) return;
-    if (mode === "default") delete modes[id];
-    else modes[id] = mode;
-    await set("modes", modes, store);
-    emit("notifyModes", modes);
+    const c = client();
+    await setMode(c, id, mode);
+    pushUpdate(c); // channels follow their server
   },
   async getSyncedSettings() {
     return get("settings", store);

@@ -39,7 +39,9 @@ import {
   autoLevel, echoCancel, noiseMode, sensitivity, setAutoLevel, setEchoCancel, setNoiseMode, setSensitivity, strongProblem,
   type GateLevel, type NoiseMode,
 } from "@/features/calls/voiceFilter";
-import { api } from "@/platform";
+import { api, system } from "@/platform";
+import { phone } from "@/app/phone";
+import PushSetting from "@/features/notifications/PushSetting";
 import Icon from "@/components/icons/Icon";
 import { setSystemNotify, systemNotifyPref } from "@/features/notifications/systemNotify";
 import { listSounds, type Sound } from "@/features/notifications/sounds";
@@ -393,6 +395,7 @@ export function NotificationSettings() {
 
   return (
     <>
+      <Show when={!(phone() && system.push)} fallback={<Section title="Notifications"><PushSetting /></Section>}>
       <Section title="System notifications">
         <label class="settings-toggle">
           <span>
@@ -410,6 +413,7 @@ export function NotificationSettings() {
           />
         </label>
       </Section>
+      </Show>
       <Section title="Sounds">
         <Volume
           label="Ringtone"
