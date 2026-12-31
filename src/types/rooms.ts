@@ -7,6 +7,8 @@ export type Room = {
   unread?: number;
   /** Of those, ones mentioning you. */
   mentions?: number;
+  /** When its newest message was sent (ms), as far as is known (activity.ts). */
+  activity?: number;
   /** A server channel rather than a DM (and which kind). */
   channel?: "text" | "voice";
   /** A group chat rather than a one-to-one DM. */

@@ -314,23 +314,38 @@ export function ListenBar() {
         createEffect(() => { const s = song(); if (s) void lookUp(s.video); });
         return (
           <div class="voice-status listen-bar" data-listen-toggle>
-            <div class="listen-bar-top">
-              <button class="listen-bar-song" title="Open Listen together" onClick={() => togglePane(at())}>
-                <Show when={song()} fallback={<span class="listen-bar-none"><Icon name="music" /></span>}>
-                  {(song) => <Thumb song={song()} />}
-                </Show>
-                <span class="listen-row-text">
-                  <span>{song() ? title(song()!) : "Nothing playing"}</span>
-                  <small>{song() && blocked() ? "Open this and press play" : song() ? artist(song()!) : "Add a song"}</small>
-                </span>
-              </button>
-              <PlayButton /><NextButton />
-            </div>
-            <Volume />
+            <button class="listen-bar-song" title="Open Listen together" onClick={() => togglePane(at())}>
+              <Show when={song()} fallback={<span class="listen-bar-none"><Icon name="music" /></span>}>
+                {(song) => <Thumb song={song()} />}
+              </Show>
+              <span class="listen-row-text">
+                <ScrollingText text={song() ? title(song()!) : "Nothing playing"} />
+                <small>{song() && blocked() ? "Open this and press play" : song() ? artist(song()!) : "Add a song"}</small>
+              </span>
+            </button>
+            <div class="listen-bar-controls"><PlayButton /><NextButton /><Volume /></div>
           </div>
         );
       }}
     </Show>
+  );
+}
+
+/** One line that fades out where it doesn't fit; hovering what it's in slowly scrolls to the rest. */
+function ScrollingText(props: { text: string }) {
+  let box!: HTMLSpanElement;
+  let line!: HTMLSpanElement;
+  const [over, setOver] = createSignal(0);
+  onMount(() => {
+    const size = new ResizeObserver(() => setOver(Math.max(0, line.offsetWidth - box.clientWidth)));
+    size.observe(box);
+    size.observe(line);
+    onCleanup(() => size.disconnect());
+  });
+  return (
+    <span class="listen-scroll" classList={{ long: over() > 0 }} ref={box} style={{ "--over": `${over()}px`, "--time": `${over() / 30 + 0.8}s` }}>
+      <span ref={line}>{props.text}</span>
+    </span>
   );
 }
 

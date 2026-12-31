@@ -14,7 +14,7 @@ import { downloadMedia, mediaMenuItems, openMedia } from "@/features/media/media
 import { fileSize } from "@/features/chat/composer/attachments";
 import VideoTile from "@/features/media/VideoTile";
 import { closeContextMenu, openContextMenu, type MenuItem } from "@/components/overlays/ContextMenu";
-import { quickReactions, usedReaction, type ReactionChoice } from "@/features/chat/messages/reactions";
+import { quickReactions, type ReactionChoice } from "@/features/chat/messages/reactions";
 import EmojiPicker, { ReactionIcon } from "@/features/emoji/EmojiPicker";
 import Icon from "@/components/icons/Icon";
 import { pasteCode, typingCode } from "@/features/chat/composer/codeInput";
@@ -257,7 +257,6 @@ export default function Message(props: {
     const canReact = !!props.onReact && !!it.replyable;
     const react = (choice: ReactionChoice) => {
       closeContextMenu();
-      usedReaction(choice);
       props.onReact!(it, choice);
     };
     if (canReact) {
@@ -610,7 +609,7 @@ function SeenFace(props: { room: Room }) {
   );
 }
 
-/** The menu's top row: your most used reactions (lit if you've used it here). */
+/** The menu's top row: your quick reactions (lit if you've used it here). */
 function QuickReactions(props: { emojis: Emoji[]; mine: Reaction[]; onPick: (choice: ReactionChoice) => void }) {
   return (
     <div class="quick-reactions">

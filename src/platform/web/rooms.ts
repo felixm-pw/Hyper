@@ -37,6 +37,18 @@ const counts = (r: Room) => ({
   unread: unreadCount(client(), r),
   mentions: r.getUnreadNotificationCount(NotificationCountType.Highlight),
 });
+/** When its newest message was sent. Reactions, edits and people's changes don't count. */
+function activity(r: Room) {
+  const events = r.getLiveTimeline().getEvents();
+  const message = events.slice().reverse().find(
+    (e) =>
+      ["m.room.message", "m.room.encrypted", "m.sticker"].includes(e.getType()) &&
+      !e.isRedacted() &&
+      !e.isRelation("m.replace"),
+  );
+  // None loaded: it's older than everything that is.
+  return (message ?? events[0])?.getTs() ?? 0;
+}
 async function profile(userId: string) {
   const p = await client().getProfileInfo(userId);
   return {
@@ -54,7 +66,7 @@ export const rooms = {
     return Promise.all(
       all
         .filter((r) => !r.isSpaceRoom() && !channels.has(r.roomId))
-        .sort((a, b) => b.getLastActiveTimestamp() - a.getLastActiveTimestamp())
+        .sort((a, b) => activity(b) - activity(a))
         .map(async (r) => {
           const userId = users.get(r.roomId);
           return {
@@ -64,6 +76,7 @@ export const rooms = {
             group: !userId,
             members: r.getJoinedMemberCount(),
             ...counts(r),
+            activity: activity(r),
             avatar: avatar(r),
           };
         }),

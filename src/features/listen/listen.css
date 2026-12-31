@@ -67,14 +67,25 @@
 .listen-row:hover .listen-row-remove, .listen-row-remove:focus-visible { opacity: 1; }
 @media (hover: none) { .listen-row-remove { opacity: 1; } }
 
-.listen-bar-top { display: flex; align-items: center; gap: 6px; }
-.listen-bar-top .icon { flex: none; width: 32px; height: 32px; }
+.voice-status.listen-bar { flex-direction: column; align-items: stretch; gap: 4px; }
+.listen-bar-controls { display: flex; align-items: center; gap: 4px; }
+.listen-bar-controls > .icon { flex: none; width: 32px; height: 32px; }
+.listen-bar-controls .listen-volume { flex: 1; margin-left: 4px; }
 .listen-bar-song {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 3px; border: none; border-radius: 8px; background: none;
+  min-width: 0; display: flex; align-items: center; gap: 9px; padding: 3px; border: none; border-radius: 8px; background: none;
 }
 .listen-bar-song:hover:not(:disabled) { background: rgb(var(--ink) / 0.05); border: none; }
 .listen-bar-song img, .listen-bar-none { flex: none; width: 36px; height: 36px; border-radius: 7px; object-fit: cover; }
 .listen-bar-none { display: grid; place-items: center; background: var(--panel-2); color: var(--muted); }
+/* a long title fades off; hovering the song scrolls to its end, clear of the fade */
+@property --fade-in { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.listen-scroll.long {
+  text-overflow: clip; transition: --fade-in 0.3s;
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-in), #000 calc(100% - 28px), transparent);
+}
+.listen-scroll > span { display: inline-block; transition: transform 0.3s var(--ease-out); }
+.listen-bar-song:is(:hover, :focus-visible) .long { --fade-in: 14px; transition-delay: 0.3s; }
+.listen-bar-song:is(:hover, :focus-visible) .long > span { transform: translateX(calc(-1 * var(--over) - 28px)); transition: transform var(--time) linear 0.3s; }
 .listen-volume { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .listen-bar .listen-volume { padding-right: 6px; }
 .listen-volume .icon { flex: none; border-color: transparent; background: none; color: var(--muted); }

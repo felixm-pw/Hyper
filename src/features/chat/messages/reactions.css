@@ -19,7 +19,7 @@
 .reaction-count { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
 .reaction.mine .reaction-count { color: var(--accent-bright); }
 
-/* the right-click menu's quick row (like Discord's frequently used) */
+/* the right-click menu's quick row */
 .quick-reactions { display: flex; gap: 6px; padding: 2px 2px 0; }
 .quick-reaction {
   width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none;

@@ -17,6 +17,7 @@ import { ChannelList, ServerRail, VoiceBar } from "@/features/spaces/Servers";
 import AddServer from "@/features/spaces/AddServer";
 import NewChat from "@/features/chat/NewChat";
 import Conversation, { createMessageActions } from "./Conversation";
+import { byActivity } from "@/features/chat/sidebar/activity";
 import DmSidebar from "@/features/chat/sidebar/DmSidebar";
 import { EmptyChats } from "@/features/chat/sidebar/RoomList";
 import Lobby from "@/features/spaces/Lobby";
@@ -64,7 +65,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
   // Reconciled by id: rows keep their DOM (and don't replay their entrance
   // animation) when the list is re-sent; only real changes update.
   const [rooms, setRoomStore] = createStore<Room[]>([]);
-  const setRooms = (list: Room[]) => setRoomStore(reconcile(list, { key: "id" }));
+  const setRooms = (list: Room[]) => setRoomStore(reconcile(byActivity(list, lookingAt), { key: "id" }));
   const [current, setCurrent] = createSignal<Room | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const timeline = createTimeline({ current, markRead: () => receipts.markRead(), setError });
@@ -346,11 +347,11 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
 
   // Developer tools: right-click a DM → "Test new message", to try the
   // list's move animation and unread count. Only changes the list here; the
-  // next real update from the server puts it back.
+  // next real update from the server puts the count back.
   function fakeNewMessage(id: string) {
     const room = rooms.find((r) => r.id === id);
     if (!room) return;
-    setRooms([{ ...room, unread: (room.unread ?? 0) + 1 }, ...rooms.filter((r) => r.id !== id)]);
+    setRooms([{ ...room, unread: (room.unread ?? 0) + 1, activity: Date.now() }, ...rooms.filter((r) => r.id !== id)]);
   }
 
   // Developer tools: a group chat with nobody else in it, to try groups.

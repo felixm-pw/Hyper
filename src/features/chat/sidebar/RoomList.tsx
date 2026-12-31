@@ -2,7 +2,7 @@
 // across the row and heavily blurred into a soft glow of their colours. A
 // bright frame glides over the active row.
 //
-// Most recently active first (the order comes from Rust). When a chat jumps
+// Most recently active first (activity.ts has the order). When a chat jumps
 // up (a new message), it fades out where it was, the rows it passes slide
 // down to make room, and it fades back in at its new place.
 

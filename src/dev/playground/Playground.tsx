@@ -480,12 +480,13 @@ export default function Playground() {
     ? Array.from({ length: 300 }, (_, i) => ({ id: `!many${i}`, name: `Contact ${i + 1}`, userId: `@contact${i}:matrix.org` }))
     : [];
   const [roomList, setRoomList] = createStore<Room[]>([...rooms, ...extra]);
-  /** Something happened in a DM: to the top of the list, like the real app. */
+  /** Something happened in a DM: to the top of the list, unless you're in it, like the real app. */
   function bumpRoom(id: string, unread = false) {
     const room = roomList.find((r) => r.id === id);
     if (!room) return;
     const moved = { ...room, unread: (room.unread ?? 0) + (unread && current()?.id !== id ? 1 : 0) };
-    setRoomList(reconcile([moved, ...roomList.filter((r) => r.id !== id)], { key: "id" }));
+    const list = current()?.id === id ? roomList.map((r) => (r.id === id ? moved : r)) : [moved, ...roomList.filter((r) => r.id !== id)];
+    setRoomList(reconcile(list, { key: "id" }));
   }
   // Chat settings (the cog), made up: a group with a few people (you're its
   // admin), DMs with just the two of you. Changes stick for the session.

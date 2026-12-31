@@ -22,6 +22,8 @@ pub(crate) struct RoomInfo {
     unread: u64,
     /// Of those, ones that mention you (a "mentions only" chat still pings for these).
     mentions: u64,
+    /// When its newest message was sent (ms); 0 if not known (yet).
+    activity: u64,
     /// A group chat (more than two people, or a room that isn't a DM).
     group: bool,
     /// People in it (joined or invited).
@@ -133,6 +135,7 @@ async fn dm_rooms(client: &Client) -> Vec<RoomInfo> {
                 user_id: hero.map(|h| h.user_id.to_string()),
                 unread: room.num_unread_messages(),
                 mentions: room.num_unread_mentions(),
+                activity: recency.0,
                 group,
                 members,
             },
