@@ -1122,8 +1122,8 @@ export default function Playground() {
                 </Show>
                 {files.tray()}
                 <div class="row">
-                  <button class="icon" title={attachTitle()} aria-label="Attach files" onClick={() => fileInput.click()}>
-                    <Icon name="attachment" />
+                  <button class="icon" title="Emoji" ref={pickerButton} onClick={() => setPicker(!picker())}>
+                    <Icon name="emotion" />
                   </button>
                   <input
                     ref={fileInput}
@@ -1164,8 +1164,8 @@ export default function Playground() {
                       }
                     }}
                   />
-                  <button class="icon" title="Emoji" ref={pickerButton} onClick={() => setPicker(!picker())}>
-                    <Icon name="emotion" />
+                  <button class="icon" title={attachTitle()} aria-label="Attach files" onClick={() => fileInput.click()}>
+                    <Icon name="attachment" />
                   </button>
                   <button class="icon" title="Record voice note">
                     <Icon name="mic" />

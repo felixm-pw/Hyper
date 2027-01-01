@@ -332,8 +332,8 @@ export default function Composer(props: {
       <div class="row" classList={{ typed: !voiceOn() && (!!text().trim() || pending().length > 0) }}>
         <div class="composer-slot" classList={{ voice: voiceShown() }}>
         <div class="composer-text" classList={{ away: voiceOn() }} inert={voiceOn() || undefined}>
-        <button class="icon" title={attachTitle()} aria-label="Attach files" onClick={() => fileInput.click()}>
-          <Icon name="attachment" />
+        <button class="icon" title="Emoji" ref={pickerButton} onClick={() => setPicker(!picker())}>
+          <Icon name="emotion" />
         </button>
         <input
           ref={fileInput}
@@ -373,8 +373,8 @@ export default function Composer(props: {
             }
           }}
         />
-        <button class="icon" title="Emoji" ref={pickerButton} onClick={() => setPicker(!picker())}>
-          <Icon name="emotion" />
+        <button class="icon" title={attachTitle()} aria-label="Attach files" onClick={() => fileInput.click()}>
+          <Icon name="attachment" />
         </button>
         </div>
         <Show when={voiceShown()}>
