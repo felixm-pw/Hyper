@@ -13,8 +13,15 @@ html.phone #root { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-l
 /* ---- behind the clock ----
    On an iPhone's Home Screen the page runs to the very top of the screen
    (vite.config.ts), so whatever is up there carries its background behind the
-   clock and keeps its content below it. --clock is 0 everywhere else. */
-html.phone { --clock: env(safe-area-inset-top, 0px); }
+   clock and keeps its content below it. iOS 26 also blurs whatever is just under
+   the clock, fading out further down, and no page can turn that off: content
+   starts 16px lower, past the worst of it. Both are 0 everywhere else. */
+html.phone { --inset: env(safe-area-inset-top, 0px); --clock: calc(var(--inset) + min(16px, 100 * var(--inset))); }
+/* iOS starts such an app too short, by the clock's height, leaving a gap at the
+   bottom. A page that asks for the whole screen makes it grow (and phone.ts follow). */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html.phone { height: max(100%, min(100lvh, calc(100% + var(--inset)))); }
+}
 html.phone .main { --top: var(--clock); }
 /* under a banner, which is then the one at the top (the Lobby and Invites cover it) */
 html.phone .main > .verify-bar ~ :is(.verify-bar, .room-view:not(.lobby-view, .notifications-view)) { --top: 0px; }
@@ -24,7 +31,7 @@ html.phone .settings-menu { padding-top: calc(8px + var(--clock)); }
 html.phone .server-head { height: calc(var(--head-h) + var(--clock)); padding-top: var(--clock); }
 /* iOS always writes the clock in white here: the light theme needs a shade under it */
 html.phone[data-theme="light"] body::after {
-  content: ""; position: fixed; inset: 0 0 auto; height: var(--clock); z-index: 2000; pointer-events: none;
+  content: ""; position: fixed; inset: 0 0 auto; height: var(--inset); z-index: 2000; pointer-events: none;
   background: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.4));
 }
 html.phone { --foot: max(var(--float-gap), env(safe-area-inset-bottom)); }

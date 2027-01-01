@@ -67,6 +67,7 @@ if (view) {
   };
   view.addEventListener("resize", fit);
   view.addEventListener("scroll", fit);
+  window.addEventListener("resize", fit);
   small.addEventListener("change", fit);
   fit();
 }
