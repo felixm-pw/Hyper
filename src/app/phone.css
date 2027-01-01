@@ -8,7 +8,25 @@ html.phone body {
   touch-action: manipulation;
   contain: layout; /* windows, menus and pictures (position: fixed) stay inside it, so above the keyboard too */
 }
-html.phone #root { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+html.phone #root { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+
+/* ---- behind the clock ----
+   On an iPhone's Home Screen the page runs to the very top of the screen
+   (vite.config.ts), so whatever is up there carries its background behind the
+   clock and keeps its content below it. --clock is 0 everywhere else. */
+html.phone { --clock: env(safe-area-inset-top, 0px); }
+html.phone .main { --top: var(--clock); }
+/* under a banner, which is then the one at the top (the Lobby and Invites cover it) */
+html.phone .main > .verify-bar ~ :is(.verify-bar, .room-view:not(.lobby-view, .notifications-view)) { --top: 0px; }
+html.phone .main > .verify-bar { padding-top: calc(8px + var(--top)); }
+html.phone :is(.server-rail, .dm-side) { padding-top: var(--clock); }
+html.phone .settings-menu { padding-top: calc(8px + var(--clock)); }
+html.phone .server-head { height: calc(var(--head-h) + var(--clock)); padding-top: var(--clock); }
+/* iOS always writes the clock in white here: the light theme needs a shade under it */
+html.phone[data-theme="light"] body::after {
+  content: ""; position: fixed; inset: 0 0 auto; height: var(--clock); z-index: 2000; pointer-events: none;
+  background: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.4));
+}
 html.phone { --foot: max(var(--float-gap), env(safe-area-inset-bottom)); }
 html.phone.keyboard { --foot: 6px; }
 html.phone :is(input, textarea) { -webkit-user-select: text; user-select: text; }
@@ -58,16 +76,16 @@ html.phone .settings-item-hint { font-size: 13px; }
 /* ---- headers ---- */
 html.phone .icon.phone-back { width: 40px; height: 40px; margin: 0 -6px 0 -4px; background: none; border-color: transparent; color: inherit; }
 .phone-back .ri { width: 28px; height: 28px; transform: scaleX(-1); }
-html.phone .room-header { padding: 8px 10px 8px 8px; gap: 8px; }
+html.phone .room-header { min-height: calc(var(--head-h) + var(--top)); padding: calc(8px + var(--top)) 10px 8px 8px; gap: 8px; }
 html.phone .room-header .room-name { font-size: 16px; }
 html.phone .room-actions .icon { width: 40px; height: 40px; }
-html.phone .settings-head { padding: 9px 12px 9px 8px; gap: 10px; }
+html.phone .settings-head { padding: calc(9px + var(--top)) 12px 9px 8px; gap: 10px; }
 html.phone .settings-body { padding: 16px 14px calc(24px + env(safe-area-inset-bottom)); }
 html.phone .settings-row { flex-wrap: wrap; gap: 4px 12px; }
 html.phone .settings-value { flex: 1 1 160px; }
 html.phone .settings-verify { flex-direction: column; align-items: flex-start; gap: 8px; }
 html.phone .settings-section.compact { max-width: none; }
-html.phone .lobby-head { flex-wrap: wrap; padding: 9px 12px 10px 8px; gap: 10px; }
+html.phone .lobby-head { flex-wrap: wrap; padding: calc(9px + var(--top)) 12px 10px 8px; gap: 10px; }
 html.phone .lobby-search { flex: 1 1 100%; width: auto; margin-left: 4px; }
 html.phone .lobby-body { padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); }
 
@@ -135,7 +153,7 @@ html.phone .quick-reaction { width: 48px; height: 48px; font-size: 26px; }
 html.phone .context-flyout { left: 0 !important; right: 0; top: auto !important; bottom: 0; border-radius: 18px; }
 
 /* ---- windows ---- */
-html.phone .modal { max-height: calc(var(--app-h, 100dvh) - 32px); overflow-y: auto; }
+html.phone .modal { max-height: calc(var(--app-h, 100dvh) - 32px - 2 * var(--clock)); overflow-y: auto; }
 html.phone .login-screen { overflow-y: auto; }
-html.phone .login-content { padding: 20px 0; }
+html.phone .login-content { padding: calc(20px + var(--clock)) 0 20px; }
 html.phone .login-card input { font-size: 16px; }

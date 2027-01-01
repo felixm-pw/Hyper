@@ -22,6 +22,9 @@ export default defineConfig(({ mode }) => ({
         return [
           { tag: "link", attrs: { rel: "manifest", href: "/manifest.webmanifest" }, injectTo: "head" },
           { tag: "link", attrs: { rel: "apple-touch-icon", href: "/icon-square.png" }, injectTo: "head" },
+          // On an iPhone's Home Screen: run behind the clock, for the chat's colours to show there (phone.css).
+          { tag: "meta", attrs: { name: "apple-mobile-web-app-capable", content: "yes" }, injectTo: "head" },
+          { tag: "meta", attrs: { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" }, injectTo: "head" },
         ];
       },
     },

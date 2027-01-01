@@ -90,6 +90,8 @@ With `npm run dev:web` running, `python tests/e2e/web_microphone.py` tests captu
 
 On a touch screen at most 760px wide, Hyper shows one screen at a time (`src/app/phone.ts` and `phone.css`), without calls or Listen Together. With the dev server, add `?phone` to the address to try that layout with a mouse.
 
+Opened from an iPhone's Home Screen, the page runs behind the clock, so a chat's blurred colours reach the top of the screen. An iPhone settles this when the icon is added: icons from before this need adding again, which starts with a new sign-in.
+
 ## Phone notifications
 
 A phone can show new messages while Hyper is closed. The path is: Matrix server → our relay → Apple's, Google's or Mozilla's push service → the phone.
