@@ -5,9 +5,10 @@ import {
   type VerificationRequest,
   type ShowSasCallbacks,
 } from "matrix-js-sdk/lib/crypto-api";
+import { removeDevice } from "./removeDevice";
 import { emit } from "./events";
 import { client, recover, recoveryEnable, isActive, readRecovery } from "./session";
-import type { RecoveryState, VerificationStage } from "@/types";
+import type { RecoveryState, SignedInDevice, VerificationStage } from "@/types";
 let current: VerificationRequest | undefined;
 let sas: ShowSasCallbacks | undefined;
 function stage(stage: VerificationStage) {
@@ -83,6 +84,32 @@ export const security = {
     // Local trust of our own device alone doesn't establish cross-signing.
     return status ? status.crossSigningVerified && !status.blocked : undefined;
   },
+  async listDevices(): Promise<SignedInDevice[]> {
+    const c = client();
+    const crypto = c.getCrypto()!;
+    const me = c.getSafeUserId();
+    const { devices } = await c.getDevices();
+    await crypto.getUserDeviceInfo([me], true); // their latest keys and signatures
+    const verified = async (id: string) => !!(await crypto.getDeviceVerificationStatus(me, id))?.crossSigningVerified;
+    const trusted = await verified(c.getDeviceId()!);
+    return Promise.all(
+      devices.map(async (d) => {
+        const current = d.device_id === c.getDeviceId();
+        return {
+          id: d.device_id,
+          name: d.display_name,
+          lastSeen: d.last_seen_ts,
+          ip: d.last_seen_ip,
+          current,
+          verified: current ? trusted : trusted ? await verified(d.device_id) : undefined,
+        };
+      }),
+    );
+  },
+  async renameDevice(id: string, name: string) {
+    await client().setDeviceDetails(id, { display_name: name });
+  },
+  deleteDevice: (id: string, password?: string) => removeDevice(client(), id, password),
   async recoveryState(): Promise<RecoveryState> {
     return readRecovery(client());
   },

@@ -4,6 +4,7 @@
 import { pasteCode, typingCode } from "@/features/chat/composer/codeInput";
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
+import { fakeDevices } from "@/dev/fixtures/fakeDevices";
 import type { Category as ChannelCategory, Channel, Emoji, Invite, Item, Member, PackImage, Packs, Person, Profile, Room, RoomDetails, Server, UserPreview } from "@/types";
 import type { EmojiPackApi } from "@/platform/contracts";
 import Notifications from "@/features/notifications/Notifications";
@@ -964,6 +965,7 @@ export default function Playground() {
                 onEmojisChanged={() => {}}
                 onSignOut={() => alert("signed out (playground)")}
                 onVerify={async () => alert("verification request sent (playground)")}
+                devices={fakeDevices}
                 changeAvatar={async (image) => {
                   await new Promise((r) => setTimeout(r, 900));
                   setProfileStore("avatar", URL.createObjectURL(image));

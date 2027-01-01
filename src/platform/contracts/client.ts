@@ -2,12 +2,21 @@ import type {
   StickerMessage, StickerRef, StickerUpload, SavedSticker, CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
   JoinedSpace, NotifyMode, Packs, Person, Profile,
   RecoveryState, Room, RoomDetails, Server, Session, SevenTvEmote,
-  SevenTvImported, SevenTvPreview, SyncState, TimelinePatch, UserPreview, VerificationEvent,
+  SevenTvImported, SevenTvPreview, SignedInDevice, SyncState, TimelinePatch, UserPreview, VerificationEvent,
 } from "@/types";
 
 export type UnlistenFn = () => void;
 
-export interface ClientApi {
+/** The devices your account is signed in on. */
+export interface DevicesApi {
+  listDevices: () => Promise<SignedInDevice[]>;
+  renameDevice: (id: string, name: string) => Promise<void>;
+  /** Sign one out. Fails with "APPROVE <url>" (only the server's account page
+   *  can do it) or "PASSWORD" (call again with the password). */
+  deleteDevice: (id: string, password?: string) => Promise<void>;
+}
+
+export interface ClientApi extends DevicesApi {
   restoreSession: () => Promise<Session | null>;
   loginPassword: (homeserver: string, username: string, password: string) => Promise<Session>;
   loginOAuth: (homeserver: string) => Promise<Session>;

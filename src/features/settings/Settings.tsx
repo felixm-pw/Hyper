@@ -10,10 +10,11 @@ import { isMatrixOrg } from "@/features/chat/composer/attachments";
 import { SecurityKeyDialog } from "@/features/security/SecurityKeySetup";
 import { matrixOrgPlanPref, setMatrixOrgPlan, type MatrixOrgPlan } from "@/features/settings/prefs";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
-import type { EmojiPackApi } from "@/platform/contracts";
+import type { DevicesApi, EmojiPackApi } from "@/platform/contracts";
 import type { Profile, RecoveryState, Room } from "@/types";
 import AudioSettings, { NotificationSettings } from "@/features/calls/AudioSettings";
 import { deafenedNow, setDeafened, setMicMuted, silenced } from "@/features/calls/call";
+import Devices from "@/features/settings/Devices";
 import EmojiSettings from "@/features/emoji/EmojiSettings";
 import { phone } from "@/app/phone";
 import Icon, { type IconName } from "@/components/icons/Icon";
@@ -47,7 +48,7 @@ export type Category = "account" | "security" | "emoji" | "appearance" | "audio"
 
 export const CATEGORIES: { key: Category; label: string; icon: IconName; hint: string }[] = [
   { key: "account", label: "Account", icon: "user", hint: "Profile, Matrix ID, sign out" },
-  { key: "security", label: "Security", icon: "shield", hint: "Encryption, key backup, this device" },
+  { key: "security", label: "Security", icon: "shield", hint: "Encryption, backup, devices" },
   { key: "emoji", label: "Emoji & Stickers", icon: "emotion", hint: "Packs, imports and uploads" },
   { key: "appearance", label: "Appearance", icon: "palette", hint: "Colour, messages, motion and more" },
   { key: "audio", label: "Voice & video", icon: "volume", hint: "Microphone, camera and call volume" },
@@ -266,6 +267,7 @@ export function SettingsPanel(props: {
   onSignOut: () => void;
   /** Ask your other devices to verify this one. */
   onVerify: () => Promise<void>;
+  devices: DevicesApi;
   /** Upload a new profile picture (already cropped). */
   changeAvatar: (image: Blob) => Promise<void>;
   /** Change your display name ("" clears it). */
@@ -299,6 +301,8 @@ export function SettingsPanel(props: {
                   recovery={props.recovery}
                   deviceVerified={props.deviceVerified}
                   onVerify={props.onVerify}
+                  devices={props.devices}
+                  onSignOut={props.onSignOut}
                   onRecoveryChanged={props.onRecoveryChanged}
                 />
               );
@@ -617,6 +621,8 @@ function SecuritySettings(props: {
   recovery: RecoveryState;
   deviceVerified?: boolean;
   onVerify: () => Promise<void>;
+  devices: DevicesApi;
+  onSignOut: () => void;
   onRecoveryChanged?: () => void;
 }) {
   const [keyDialog, setKeyDialog] = createSignal<"setup" | "change" | null>(null);
@@ -727,6 +733,9 @@ function SecuritySettings(props: {
         <Show when={verifyError()}>
           <p class="error settings-note">{verifyError()}</p>
         </Show>
+      </Section>
+      <Section title="Devices">
+        <Devices source={props.devices} verified={props.deviceVerified} onSignOut={props.onSignOut} />
       </Section>
     </>
   );

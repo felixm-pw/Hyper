@@ -4,7 +4,7 @@ import type {
   StickerMessage, CallJoined, CallKey, CallMembers, Category, Emoji, Invite,
   JoinedSpace, NotifyMode, Packs, Person, Profile,
   RecoveryState, Room, RoomDetails, Server, Session, SevenTvImported,
-  SevenTvPreview, SyncState, TimelinePatch, UserPreview, VerificationEvent,
+  SevenTvPreview, SignedInDevice, SyncState, TimelinePatch, UserPreview, VerificationEvent,
 } from "@/types";
 import type { ClientApi, EmojiPackApi } from "../contracts";
 import { matrixHtml } from "@/utils/markdown";
@@ -171,6 +171,9 @@ export const api = {
   recoveryEnable: (password?: string) => invoke<string>("recovery_enable", { password: password ?? null }),
   /** A new Security Key for the backup (the old one stops working). */
   recoveryResetKey: () => invoke<string>("recovery_reset_key"),
+  listDevices: () => invoke<SignedInDevice[]>("list_devices"),
+  renameDevice: (id: string, name: string) => invoke<void>("rename_device", { id, name }),
+  deleteDevice: (id: string, password?: string) => invoke<void>("delete_device", { id, password: password ?? null }),
   /** Ask your other devices to verify this one. */
   verificationStart: () => invoke<void>("verification_start"),
   verificationAccept: () => invoke<void>("verification_accept"),

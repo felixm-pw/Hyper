@@ -92,6 +92,40 @@
 .settings-label { flex: none; width: 120px; color: var(--muted); font-size: 13px; }
 .settings-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .settings-value.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+/* your devices: one rounded card, each row opening to its details */
+.device-list { overflow: hidden; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+.device-list.empty { display: none; }
+.device + .device { border-top: 1px solid var(--border); }
+.device-head {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px;
+  background: none; border: none; border-radius: 0; box-shadow: none; text-align: left; font-weight: inherit;
+}
+.device-head:hover:not(:disabled), .device.open > .device-head { background: var(--panel-2); box-shadow: none; }
+.device-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.device-head .ri { flex: none; color: var(--muted); }
+.device-head > .pill { flex: none; }
+.device-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.device-name { font-weight: 600; }
+.device-arrow { flex: none; display: flex; transition: transform var(--dur-slow) var(--ease-out); }
+.device.open .device-arrow { transform: rotate(90deg); }
+.device-more {
+  display: grid; grid-template-rows: 0fr; visibility: hidden;
+  transition: grid-template-rows var(--dur-slow) var(--ease-out), visibility var(--dur-slow);
+}
+.device.open > .device-more { grid-template-rows: 1fr; visibility: visible; }
+.device-more-in { min-height: 0; overflow: hidden; padding: 0 14px 0 48px; background: var(--panel-2); }
+.device-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; padding: 4px 0 12px; font-size: 13px; }
+.device-facts dt { color: var(--muted); }
+.device-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.device-facts .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.device-ask { margin: 0 0 10px; font-size: 13px; line-height: 1.5; }
+.device-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 14px; }
+.device-actions input { flex: 1 1 180px; min-width: 0; }
+.device-actions button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13px; }
+.device-actions button .ri { width: 16px; height: 16px; }
+.device-actions .device-delete { color: var(--bad-text); }
+.device-actions .device-delete:hover:not(:disabled) { border-color: var(--danger); box-shadow: none; }
+.device-more .settings-note { margin: 0 0 12px; }
 .settings-note { font-size: 12.5px; line-height: 1.5; margin: 8px 2px 0; }
 .settings-verify { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
 .settings-verify > button { flex: none; display: inline-flex; align-items: center; gap: 8px; }

@@ -31,6 +31,7 @@ import share from "remixicon/icons/Device/airplay-line.svg?raw";
 import fullscreen from "remixicon/icons/Media/fullscreen-line.svg?raw";
 import fullscreenExit from "remixicon/icons/Media/fullscreen-exit-line.svg?raw";
 import devices from "remixicon/icons/Device/computer-line.svg?raw";
+import smartphone from "remixicon/icons/Device/smartphone-line.svg?raw";
 import palette from "remixicon/icons/Design/palette-line.svg?raw";
 import info from "remixicon/icons/System/information-line.svg?raw";
 import copy from "remixicon/icons/Document/file-copy-line.svg?raw";
@@ -73,7 +74,7 @@ import volumeMute from "remixicon/icons/Media/volume-mute-line.svg?raw";
 
 const icons = {
   dice, coin, emotion, attachment, mic, stop, send, search, gallery, close, link, voice, file,
-  settings, user, shield, key, eye, folder, arrowDown, chevronRight, chatNew, flag, video, videoOff, share, fullscreen, fullscreenExit, devices, palette, info, copy, check, logout, imageAdd, trash,
+  settings, user, shield, key, eye, folder, arrowDown, chevronRight, chatNew, flag, video, videoOff, share, fullscreen, fullscreenExit, devices, smartphone, palette, info, copy, check, logout, imageAdd, trash,
   github, star, fork, youtube, play, phone, userAdd, pause, edit, volume, chats, hashtag,
   micOff, headphone, add, code, bug, reply, mail, bell, bellOff, download, filePdf, fileGeneric, fileZip, fileText, external, upload,
   music, skipNext, volumeMute, playlist,

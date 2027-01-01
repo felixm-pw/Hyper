@@ -1,5 +1,5 @@
 import type { ClientApi, ClientEvents, EmojiPackApi } from "./client";
-export type { ClientApi, ClientEvents, EmojiPackApi, OnlineState, PresenceApi, UnlistenFn } from "./client";
+export type { ClientApi, ClientEvents, DevicesApi, EmojiPackApi, OnlineState, PresenceApi, UnlistenFn } from "./client";
 
 /** "install": an iPhone, where Hyper must first be added to the Home Screen. */
 export type PushState = "on" | "off" | "blocked" | "install" | "unsupported";

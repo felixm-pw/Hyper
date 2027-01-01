@@ -732,6 +732,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
                 onEmojisChanged={() => api.listEmojis().then(setEmojis).catch(() => {})}
                 onSignOut={logout}
                 onVerify={api.verificationStart}
+                devices={api}
                 changeAvatar={async (image) => {
                   const avatar = await api.setAvatar(image);
                   setProfile((p) => ({ ...p, avatar }));
