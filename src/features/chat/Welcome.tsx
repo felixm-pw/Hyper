@@ -11,6 +11,7 @@ import "@fontsource-variable/quicksand";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import CropEditor, { type Crop, type Screen } from "@/features/media/CropEditor";
 import { duration, EASE, play, reducedMotion } from "@/motion";
+import { phone } from "@/app/phone";
 import { welcomeText } from "@/features/settings/prefs";
 
 export const STORE_KEY = "hyperchat.welcomeBackground";
@@ -27,12 +28,19 @@ function loadCrop(): Crop | null {
   }
 }
 
+// Shared, so the backdrop behind the whole app (Backdrop.tsx) follows a change at once.
+const [custom, setCustom] = createSignal<string | null>(localStorage.getItem(STORE_KEY));
+const [crop, setCrop] = createSignal<Crop | null>(loadCrop());
+export const welcomePicture = () => custom() ?? DEFAULT_SCENE;
+export const welcomeCrop = crop;
+/** How far the mouse has moved the picture (parallax): the backdrop goes along. */
+const [drift, setDrift] = createSignal({ x: 0, y: 0 });
+export const welcomeDrift = drift;
+
 export default function Welcome(props: { chats: number; unread: number }) {
-  const [custom, setCustom] = createSignal<string | null>(localStorage.getItem(STORE_KEY));
-  const [crop, setCrop] = createSignal<Crop | null>(loadCrop());
   /** A picture being cropped (new, or the current one being adjusted). */
   const [editing, setEditing] = createSignal<{ src: string; crop: Crop | null } | null>(null);
-  const src = () => custom() ?? DEFAULT_SCENE;
+  const src = welcomePicture;
   let root!: HTMLDivElement;
   let lens!: HTMLDivElement;
   let card!: HTMLDivElement;
@@ -96,11 +104,16 @@ export default function Welcome(props: { chats: number; unread: number }) {
     const clampY = (s: number, oy: number) => Math.min(0, Math.max(H - ih * s, oy));
 
     if (!c) {
-      const ox = (W - iw * cover) / 2;
-      const oy = (H - ih * cover) / 2;
-      place(blurred, cover, ox, oy);
-      place(sharp, cover, ox, oy);
-      measureSlack(cover, ox, oy);
+      // On a computer the blurred picture is the backdrop, which fills the
+      // window rather than this screen: the sharp one lines up with that.
+      const r = root.getBoundingClientRect();
+      const area = phone() ? { x: 0, y: 0, W, H } : { x: -r.left, y: -r.top, W: window.innerWidth, H: window.innerHeight };
+      const s = Math.max(area.W / iw, area.H / ih);
+      const ox = area.x + (area.W - iw * s) / 2;
+      const oy = area.y + (area.H - ih * s) / 2;
+      place(blurred, s, ox, oy);
+      place(sharp, s, ox, oy);
+      measureSlack(s, ox, oy);
       return;
     }
     // Crop centre, in picture pixels.
@@ -177,12 +190,16 @@ export default function Welcome(props: { chats: number; unread: number }) {
     raf = requestAnimationFrame(() => {
       const t = `translate(${x}px, ${y}px) scale(${BLEED})`;
       blurred.style.transform = t;
+      setDrift({ x, y });
       const sx = Math.min(slack.left, Math.max(-slack.right, x));
       const sy = Math.min(slack.top, Math.max(-slack.bottom, y));
       sharp.style.transform = `translate(${sx}px, ${sy}px)`;
     });
   }
-  onCleanup(() => cancelAnimationFrame(raf));
+  onCleanup(() => {
+    cancelAnimationFrame(raf);
+    setDrift({ x: 0, y: 0 });
+  });
 
   async function pick(file: File) {
     const bitmap = await createImageBitmap(file);

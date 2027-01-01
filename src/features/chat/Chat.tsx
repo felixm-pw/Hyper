@@ -41,6 +41,7 @@ import { ContextMenuHost, type MenuItem } from "@/components/overlays/ContextMen
 import { hiddenCount, hideChat, unhideAll, unhideChat, unhideMenuItem, visibleChats } from "@/features/chat/sidebar/hiddenChats";
 import { forgetSyncTimes, startSettingsSync } from "@/features/settings/settingsSync";
 import { onEscapeBack, slideIn, snapshot } from "@/motion/paneSwap";
+import Backdrop from "@/app/Backdrop";
 import { goBack, phone, showFront, showing } from "@/app/phone";
 import { inServer, landingChannel, lastDm, rememberChannel, rememberDm } from "@/features/spaces/landing";
 import { Face, RoomHeader } from "@/features/chat/sidebar/RoomFace";
@@ -564,6 +565,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
 
   return (
     <div class="chat" classList={{ front: phone() && showing() }}>
+      <Backdrop />
       <ServerRail
         servers={servers}
         active={openServer() ? server() : null}
@@ -749,7 +751,7 @@ export default function Chat(props: { session: Session; onLogout: () => void }) 
             // a .room-view, so the first chat slides in over it like over a chat
             <Show when={!settings()}>
             <div
-              class="room-view"
+              class="room-view welcome-view"
               ref={(el) => {
                 if (leaving) {
                   leaving = false;

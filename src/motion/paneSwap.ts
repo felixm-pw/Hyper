@@ -68,8 +68,10 @@ export function snapshot(container: HTMLElement) {
   Object.assign(copy.style, {
     top: `${view.offsetTop}px`,
     left: `${view.offsetLeft}px`,
-    width: `${view.offsetWidth}px`,
-    height: `${view.offsetHeight}px`,
+    // without a border: the copy may gain or lose one (papers.css)
+    boxSizing: "content-box",
+    width: `${view.clientWidth}px`,
+    height: `${view.clientHeight}px`,
   });
   container.appendChild(copy);
 
@@ -99,17 +101,32 @@ export function slideIn(view: HTMLElement, preserveScroll = false) {
     if (!view.isConnected) return behind?.remove();
     const timeline = view.querySelector(".timeline");
     if (!preserveScroll && timeline) timeline.scrollTop = timeline.scrollHeight;
-    view.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }], {
-      duration: duration.pane,
-      easing: EASE.outQuint,
-    });
-    if (behind) {
+    const timing = { duration: duration.pane, easing: EASE.outQuint };
+    // See-through papers (papers.css): neither view hides the other, so the one
+    // underneath is cut off at the moving one's edge.
+    const seeThrough = document.documentElement.classList.contains("see-through");
+    const cut = (from: number, to: number) => [{ clipPath: `inset(0 0 0 ${from}%)` }, { clipPath: `inset(0 0 0 ${to}%)` }];
+    // The welcome screen has no background, so it can't cover the old view:
+    // that slides back under the sidebar instead, off the welcome screen.
+    if (view.classList.contains("welcome-view")) {
+      if (!behind) return;
+      behind.style.zIndex = "3";
+      behind.animate([{ transform: "translateX(0)" }, { transform: "translateX(-100%)" }], {
+        ...timing, fill: "forwards",
+      }).onfinish = () => behind.remove();
+      if (seeThrough) view.animate(cut(100, 0), timing);
+      return;
+    }
+    view.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }], timing);
+    if (behind && seeThrough) {
+      behind.animate(cut(0, 100), { ...timing, fill: "forwards" }).onfinish = () => behind.remove();
+    } else if (behind) {
       behind.animate(
         [
           { opacity: 1, transform: "none", filter: "brightness(1)" },
           { opacity: 0.6, transform: "translateX(48px) scale(0.985)", filter: "brightness(0.55)" },
         ],
-        { duration: duration.pane, easing: EASE.outQuint, fill: "forwards" },
+        { ...timing, fill: "forwards" },
       ).onfinish = () => behind.remove();
     }
   };

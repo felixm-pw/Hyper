@@ -1,0 +1,69 @@
+/* The rail, the sidebar, you and the chat as floating papers, on the welcome
+   screen's picture (Backdrop.tsx).
+   Everything is inside this one gate, so a phone (phone.ts) gets none of it, even
+   with see-through papers synced from your computer: its screens fill the display. */
+
+html:not(.phone) {
+  .backdrop { position: fixed; inset: 0; overflow: hidden; pointer-events: none; background: var(--deep); }
+  /* blurred like .welcome-bg; oversized so the blur's soft edge stays out of view */
+  .backdrop img {
+    position: absolute; max-width: none; user-select: none; /* placed by Backdrop.tsx */
+    filter: blur(var(--backdrop-blur, 26px)) brightness(0.62) saturate(1.15);
+    transition: transform 0.9s var(--ease-out);
+  }
+
+  .chat {
+    --paper-gap: 10px;
+    padding: var(--paper-gap); gap: var(--paper-gap);
+  }
+  :is(.server-rail, .sidebar, .main, .sidebar-card) {
+    border: 1px solid var(--float-border); border-radius: var(--float-radius); box-shadow: var(--float-shadow);
+  }
+  :is(.server-rail, .sidebar, .main) { overflow: hidden; }
+  /* you are a paper of your own, under the rail and the sidebar */
+  :is(.server-rail, .sidebar) { grid-row: 1; }
+  .sidebar-card { margin: 0; }
+  .main { background: var(--bg); }
+
+  /* The welcome screen has no paper: its title and window sit right on the picture. */
+  .main:has(> .welcome-view) { background: none; border-width: 0; box-shadow: none; }
+  /* a chat opening or closing over it is the paper then: its edge moves with it
+     (the same pixels as .main's border, so nothing shifts when that takes over) */
+  .main:has(> .welcome-view) > .room-view:not(.welcome-view) {
+    border: 1px solid var(--float-border); border-radius: var(--float-radius); overflow: hidden;
+  }
+  .welcome-view { background: none; box-shadow: none; }
+  .welcome-view .welcome { background: none; }
+  .welcome-view .welcome-bg { display: none; }
+  /* the Lobby and Invites lie over a chat or the welcome screen, and either can be
+     see-through: what's under them is hidden (its frozen copy shows as they slide in) */
+  .main:has(> :is(.lobby-view, .notifications-view):not(.pane-ghost))
+    > .room-view:not(.lobby-view, .notifications-view, .pane-ghost) { visibility: hidden; }
+  /* a banner above it is a small paper of its own */
+  .main:has(> .welcome-view) > .verify-bar { border: 1px solid var(--float-border); border-radius: var(--float-radius); }
+  @media (prefers-reduced-motion: reduce) { .backdrop img { transition: none; } }
+
+  /* ---- see-through papers (Settings -> Appearance -> Panels) ----
+     --paper-clear: how much of the picture shows through. The paper itself is
+     painted once (by .main, or by the chat sliding over the welcome screen), so
+     the chats on it paint nothing. paneSwap.ts cuts the old chat away at the new
+     one's edge, as neither covers the other. */
+  &.see-through :is(.server-rail, .main) { background: color-mix(in srgb, var(--bg), transparent var(--paper-clear)); }
+  &.see-through .sidebar { background: color-mix(in srgb, var(--panel), transparent var(--paper-clear)); }
+  &.see-through .sidebar-card { background: color-mix(in srgb, var(--float), transparent var(--paper-clear)); }
+  &.see-through .room-view { background: none; box-shadow: none; }
+  &.see-through .main:has(> .welcome-view) { background: none; }
+  &.see-through .main:has(> .welcome-view) > .room-view:not(.welcome-view) {
+    background: color-mix(in srgb, var(--bg), transparent var(--paper-clear));
+  }
+  /* the picture is dimmed for white text: undone behind white papers, for dark text */
+  &.see-through[data-theme="light"] :is(.server-rail, .sidebar, .sidebar-card, .main:not(:has(> .welcome-view)), .main:has(> .welcome-view) > .room-view:not(.welcome-view)) {
+    backdrop-filter: brightness(1.6);
+  }
+  /* and grey text needs to be darker there */
+  &.see-through[data-theme="light"] :is(.server-rail, .sidebar, .sidebar-card, .main) { --muted: oklch(0.42 0.016 var(--hue)); }
+  /* the settings menu drops over the chats: they fade out under it */
+  &.see-through .settings-menu { background: none; box-shadow: none; }
+  &.see-through .sidebar-body > :not(.settings-menu) { transition: opacity var(--dur) var(--ease-out); }
+  &.see-through .sidebar-body:has(> .settings-menu) > :not(.settings-menu) { opacity: 0; }
+}

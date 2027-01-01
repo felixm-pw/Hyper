@@ -63,6 +63,7 @@ import { activeCall, inFakeCall, toggleFakeCamera, toggleFakeScreen, answer, dec
 // message you (their chat jumps to the top).
 useFakeCalls("@me:matrix.org");
 import sampleVideo from "@/dev/fixtures/sample.webm";
+import Backdrop from "@/app/Backdrop";
 import Welcome from "@/features/chat/Welcome";
 import { devToolsPref } from "@/features/settings/prefs";
 import type { ReactionChoice } from "@/features/chat/messages/reactions";
@@ -773,6 +774,7 @@ export default function Playground() {
 
   return (
     <div class="chat">
+      <Backdrop />
       <ServerRail
         servers={serverList}
         active={server()}
@@ -978,7 +980,7 @@ export default function Playground() {
             </div>
           )}
         </Show>
-        <Show when={settings() ? null : current()} keyed fallback={<Show when={!settings()}><div class="room-view" ref={(el) => { if (leaving) { leaving = false; slideIn(el); } }}><Welcome chats={rooms.length} unread={rooms.reduce((n, r) => n + (r.unread ?? 0), 0)} /></div></Show>}>
+        <Show when={settings() ? null : current()} keyed fallback={<Show when={!settings()}><div class="room-view welcome-view" ref={(el) => { if (leaving) { leaving = false; slideIn(el); } }}><Welcome chats={rooms.length} unread={rooms.reduce((n, r) => n + (r.unread ?? 0), 0)} /></div></Show>}>
           {(room) => (
             <div class="room-view" ref={slideIn}>
               <RoomHeader

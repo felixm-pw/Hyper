@@ -38,5 +38,6 @@
 @import "../features/chat/composer/attachments.css";
 @import "../features/chat/sidebar/dmSidebar.css";
 @import "../features/chat/sidebar/chips.css";
+@import "../app/papers.css";
 @import "./light.css";
 @import "../app/phone.css";

@@ -21,7 +21,7 @@ import Icon, { type IconName } from "@/components/icons/Icon";
 import { duration, EASE, play, reducedMotion } from "@/motion";
 import {
   closeToTrayPref, DEFAULT_WELCOME_TEXT, devToolsPref, setCloseToTray, embedsPref, readReceiptsPref, reduceMotionPref, setDevTools, setEmbeds, setReadReceipts, setReduceMotion,
-  setWelcomeText, welcomeTextPref, messageFont, messageSpacing,
+  setWelcomeText, welcomeTextPref, messageFont, messageSpacing, paperTransparency, backdropBlur,
 } from "@/features/settings/prefs";
 import { Avatar, Backdrop, createAvatar, fallbackColor } from "@/features/chat/sidebar/RoomFace";
 import CropEditor, { cropImage, type Crop } from "@/features/media/CropEditor";
@@ -787,6 +787,39 @@ function MessageAppearance() {
   );
 }
 
+function PaperAppearance() {
+  const controls = [
+    { label: "Transparency", hint: "How much of the background picture shows through the panels.", unit: "%", pref: paperTransparency },
+    { label: "Blur", hint: "How blurred the background picture is. It's the one on the welcome screen.", unit: " px", pref: backdropBlur },
+  ];
+  return (
+    <Section title="Panels">
+      <div class="settings-field message-options">
+        <For each={controls}>{({ label, hint, unit, pref }) => (
+          <label>
+            <span class="settings-volume-head">
+              <span>{label}</span>
+              <span class="settings-volume-value">{pref.value()}{unit}</span>
+            </span>
+            <span class="settings-item-hint">{hint}</span>
+            <input type="range" class="theme-slider" aria-label={label}
+              min={pref.min} max={pref.max} step="1" value={pref.value()}
+              aria-valuetext={pref.value() + (unit === "%" ? " percent" : " pixels")}
+              style={{ "--fill": ((pref.value() - pref.min) / (pref.max - pref.min)) * 100 + "%" }}
+              onInput={(e) => pref.set(e.currentTarget.valueAsNumber)} />
+          </label>
+        )}</For>
+        <div class="settings-volume-head">
+          <span />
+          <button type="button" class="link theme-reset" aria-label="Reset panels"
+            disabled={controls.every(({ pref }) => pref.value() === pref.initial)}
+            onClick={() => controls.forEach(({ pref }) => pref.set(pref.initial))}>Reset</button>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 function AppearanceSettings() {
   const changed = () => hue() !== DEFAULT_HUE || brightness() !== 0;
   return (
@@ -862,6 +895,8 @@ function AppearanceSettings() {
           />
         </div>
       </Section>
+      {/* a phone has no papers: its screens fill the display */}
+      <Show when={!phone()}><PaperAppearance /></Show>
       <MessageAppearance />
       <Section title="Motion">
         <label class="settings-toggle">

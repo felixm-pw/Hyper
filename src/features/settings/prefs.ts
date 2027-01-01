@@ -71,13 +71,15 @@ export function setWelcomeText(text: string) {
 }
 synced(WELCOME_TEXT, (raw) => setWelcomeTextPref(raw ?? ""));
 
-function messagePixels(key: string, property: string, min: number, max: number, initial: number) {
+/** A whole number picked on a slider, handed to the styles as a CSS variable. */
+function sliderPref(key: string, property: string, min: number, max: number, initial: number, unit = "px", changed?: (n: number) => void) {
   const [value, setValue] = createSignal(initial);
   function apply(raw: string | null) {
     const px = Number(raw);
     const next = raw?.trim() && Number.isInteger(px) && px >= min && px <= max ? px : initial;
     setValue(next);
-    document.documentElement.style.setProperty(property, next + "px");
+    document.documentElement.style.setProperty(property, next + unit);
+    changed?.(next);
   }
   apply(localStorage.getItem(key));
   synced(key, apply);
@@ -88,8 +90,14 @@ function messagePixels(key: string, property: string, min: number, max: number, 
   return { min, max, initial, value, set };
 }
 
-export const messageFont = messagePixels("hyper.messageFont", "--message-font", 12, 22, 14);
-export const messageSpacing = messagePixels("hyper.messageSpacing", "--message-spacing", 0, 16, 2);
+export const messageFont = sliderPref("hyper.messageFont", "--message-font", 12, 22, 14);
+export const messageSpacing = sliderPref("hyper.messageSpacing", "--message-spacing", 0, 16, 2);
+
+// The floating papers (papers.css): how much of the picture shows through them,
+// and how blurred that picture is.
+export const paperTransparency = sliderPref("hyper.paperTransparency", "--paper-clear", 0, 80, 0, "%",
+  (n) => document.documentElement.classList.toggle("see-through", n > 0));
+export const backdropBlur = sliderPref("hyper.backdropBlur", "--backdrop-blur", 0, 60, 26);
 
 // How messages are drawn: compact lines (Discord style), always. (Chat
 // bubbles were an option once; the setting is gone.)
